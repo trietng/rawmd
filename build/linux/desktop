@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=rawmd
+Comment=Code-editor-style Markdown and HTML studio for writers
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/rawmd.exe %u
+Terminal=false
+Type=Application
+Icon=rawmd.exe
+Categories=Utility;
+StartupWMClass=rawmd.exe
+
+ 

@@ -1,0 +1,205 @@
+.statusBar {
+  display: flex;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  border-top: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  user-select: none;
+  transition:
+    background-color var(--motion-panel) var(--ease-standard),
+    border-color var(--motion-panel) var(--ease-standard),
+    color var(--motion-panel) var(--ease-standard);
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.metricsGroup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.runtimeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.runtimeIcon {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+
+.separator {
+  color: var(--border-subtle);
+}
+
+.dialectWrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.selectTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background-color: transparent;
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.selectTrigger:hover,
+.selectTrigger[data-popup-open] {
+  background-color: var(--bg-hover);
+}
+
+.selectIcon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.selectPositioner {
+  z-index: 50;
+}
+
+.selectPopup {
+  min-width: 210px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 130ms var(--ease-out),
+    transform 130ms var(--ease-out);
+}
+
+.selectPopup[data-starting-style],
+.selectPopup[data-ending-style] {
+  opacity: 0;
+  transform: translateY(4px) scale(0.97);
+}
+
+.selectItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+
+.selectItem[data-highlighted] {
+  background-color: var(--bg-hover);
+}
+
+.selectItem[data-selected] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.selectItemLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.selectIndicator {
+  display: inline-flex;
+  width: 14px;
+  justify-content: center;
+}
+
+.selectExt {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.diagGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.statusMessage {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--accent);
+  font-weight: 500;
+  animation: toastIn var(--motion-base) var(--ease-out);
+}
+
+.manualTag {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.selectionStat {
+  color: var(--accent);
+}
+
+.warningText {
+  color: var(--warning);
+}
+
+.dangerText {
+  color: var(--danger);
+}
+
+.toggleButton {
+  border: 0;
+  border-radius: 4px;
+  background-color: transparent;
+  padding: 2px 6px;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.toggleButton:hover {
+  background-color: var(--bg-hover);
+}
+
+.toggleButton[data-pressed] {
+  background-color: var(--bg-active);
+  color: var(--accent);
+}

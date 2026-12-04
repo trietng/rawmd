@@ -1,0 +1,27 @@
+.positioner {
+  z-index: 90;
+  pointer-events: none;
+}
+
+.popup {
+  max-width: 280px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 11px;
+  line-height: 1.35;
+  word-break: break-word;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 90ms var(--ease-out),
+    transform 90ms var(--ease-out);
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}

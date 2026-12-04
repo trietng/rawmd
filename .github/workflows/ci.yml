@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  frontend:
+    name: Frontend Tests & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Enforce kebab-case filenames
+        run: |
+          BAD=$(find src tests -type f \( -name '*.ts' -o -name '*.tsx' \) | grep -E '/[^/]*[A-Z][^/]*$' || true)
+          if [ -n "$BAD" ]; then
+            echo "Non-kebab-case files found:"
+            echo "$BAD"
+            exit 1
+          fi
+
+      - name: Run unit, contract & XSS security tests
+        run: pnpm test
+
+      - name: Build static Cloudflare Pages bundle
+        run: pnpm build
+
+      - name: Verify Cloudflare Pages security headers emitted
+        run: test -f dist/_headers
+
+  go-backend:
+    name: Go Backend Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run Go tests with race detector
+        run: go test -v -race ./internal/...
