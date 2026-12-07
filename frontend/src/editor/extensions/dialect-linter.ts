@@ -13,9 +13,9 @@ export function createDialectLinterExtension(
   return [
     lintGutter(),
     linter(
-      (view) => {
+      async (view) => {
         const text = view.state.doc.toString();
-        const raw = lintDialectSource(dialect, text);
+        const raw = await lintDialectSource(dialect, text);
 
         let errors = 0;
         let warnings = 0;

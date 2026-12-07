@@ -24,8 +24,8 @@ describe("runtime capability isolation", () => {
     expect(desktopKinds).not.toContain("indexeddb");
   });
 
-  it("rejects creating disallowed provider for the active runtime", () => {
-    expect(() =>
+  it("rejects creating disallowed provider for the active runtime", async () => {
+    await expect(
       createProvider(
         {
           id: "bad-offline",
@@ -36,9 +36,9 @@ describe("runtime capability isolation", () => {
         },
         "web"
       )
-    ).toThrow(VfsError);
+    ).rejects.toThrow(VfsError);
 
-    expect(() =>
+    await expect(
       createProvider(
         {
           id: "bad-idb",
@@ -49,7 +49,7 @@ describe("runtime capability isolation", () => {
         },
         "desktop"
       )
-    ).toThrow(VfsError);
+    ).rejects.toThrow(VfsError);
   });
 });
 

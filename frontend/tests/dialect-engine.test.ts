@@ -17,8 +17,8 @@ describe("CommonMark dialect", () => {
     expect(html).not.toContain("<script");
   });
 
-  it("lints undefined reference links", () => {
-    const diags = lintDialectSource("commonmark", "See [the map][missing-ref].");
+  it("lints undefined reference links", async () => {
+    const diags = await lintDialectSource("commonmark", "See [the map][missing-ref].");
     expect(diags.some((d) => d.code === "undefined-link-ref")).toBe(true);
   });
 });
@@ -37,7 +37,7 @@ describe("GitHub Flavored Markdown dialect", () => {
     expect(html).toContain("<table>");
   });
 
-  it("flags stripped tags, inline styles, missing footnotes, and table column mismatches", () => {
+  it("flags stripped tags, inline styles, missing footnotes, and table column mismatches", async () => {
     const md = `<script>x()</script>
 <span style="color:red">hi</span>
 Footnote[^missing]
@@ -46,7 +46,7 @@ Footnote[^missing]
 | - | - |
 | 1 | 2 |`;
 
-    const codes = lintDialectSource("github", md).map((d) => d.code);
+    const codes = (await lintDialectSource("github", md)).map((d) => d.code);
     expect(codes).toContain("gfm-disallowed-tag");
     expect(codes).toContain("gfm-inline-style");
     expect(codes).toContain("gfm-missing-footnote");
@@ -66,9 +66,9 @@ describe("Reddit Markdown dialect", () => {
     expect(html).not.toContain("<b>raw</b>");
   });
 
-  it("flags Old Reddit spoiler spaces, code fences, raw HTML, images, and char limits", () => {
+  it("flags Old Reddit spoiler spaces, code fences, raw HTML, images, and char limits", async () => {
     const md = ">! broken spoiler !<\n```ts\nconst x = 1;\n```\n<div>nope</div>\n![pic](./a.png)";
-    const codes = lintDialectSource("reddit", md).map((d) => d.code);
+    const codes = (await lintDialectSource("reddit", md)).map((d) => d.code);
 
     expect(codes).toContain("reddit-spoiler-spaces");
     expect(codes).toContain("reddit-fenced-code");
@@ -76,9 +76,11 @@ describe("Reddit Markdown dialect", () => {
     expect(codes).toContain("reddit-markdown-image");
 
     const longPost = "a".repeat(40_005);
-    expect(lintDialectSource("reddit", longPost).some((d) => d.code === "reddit-post-limit")).toBe(
-      true
-    );
+    expect(
+      (await lintDialectSource("reddit", longPost)).some(
+        (d) => d.code === "reddit-post-limit"
+      )
+    ).toBe(true);
   });
 
   it("normalizes fenced code blocks and spoiler whitespace for Old Reddit", () => {
@@ -106,13 +108,13 @@ describe("Royal Road HTML dialect", () => {
     expect(html).not.toContain("javascript:");
   });
 
-  it("detects disallowed tags, ignored classes, dark-mode contrast bugs, rigid table widths, and unclosed tags", () => {
+  it("detects disallowed tags, ignored classes, dark-mode contrast bugs, rigid table widths, and unclosed tags", async () => {
     const bad = `<style>body{}</style>
 <div class="box"><p style="color: #000;">Dark text only</p></div>
 <table style="width: 720px;"><tr><td>Wide</td></tr></table>
 <p>Unclosed`;
 
-    const codes = lintDialectSource("royalroad", bad).map((d) => d.code);
+    const codes = (await lintDialectSource("royalroad", bad)).map((d) => d.code);
     expect(codes).toContain("rr-disallowed-tag");
     expect(codes).toContain("rr-ignored-class");
     expect(codes).toContain("rr-dark-mode-contrast");
@@ -158,9 +160,9 @@ $$
     expect(html).not.toContain("<script");
   });
 
-  it("flags unclosed wikilinks, unclosed math blocks, and missing footnotes", () => {
+  it("flags unclosed wikilinks, unclosed math blocks, and missing footnotes", async () => {
     const md = "Broken [[wikilink\n\n$$\nE = mc^2\n\nRef[^missing]";
-    const codes = lintDialectSource("obsidian", md).map((d) => d.code);
+    const codes = (await lintDialectSource("obsidian", md)).map((d) => d.code);
     expect(codes).toContain("obsidian-unclosed-wikilink");
     expect(codes).toContain("obsidian-unclosed-math");
     expect(codes).toContain("obsidian-missing-footnote");
@@ -181,7 +183,7 @@ describe("Discord Markdown dialect", () => {
 
   it("flags H4+ headings, pipe tables, raw HTML, inline images, and 2k/4k char limits", async () => {
     const md = "#### Too deep\n\n| A | B |\n| - | - |\n| 1 | 2 |\n\n<div>no</div>\n![img](./x.png)";
-    const codes = lintDialectSource("discord", md).map((d) => d.code);
+    const codes = (await lintDialectSource("discord", md)).map((d) => d.code);
     expect(codes).toContain("discord-heading-depth");
     expect(codes).toContain("discord-table");
     expect(codes).toContain("discord-raw-html");
@@ -189,7 +191,7 @@ describe("Discord Markdown dialect", () => {
 
     const overStandard = "x".repeat(2_050);
     expect(
-      lintDialectSource("discord", overStandard).some(
+      (await lintDialectSource("discord", overStandard)).some(
         (d) => d.code === "discord-message-limit"
       )
     ).toBe(true);
@@ -199,7 +201,7 @@ describe("Discord Markdown dialect", () => {
 
     const overNitro = "x".repeat(4_050);
     expect(
-      lintDialectSource("discord", overNitro).some(
+      (await lintDialectSource("discord", overNitro)).some(
         (d) => d.code === "discord-nitro-limit"
       )
     ).toBe(true);
@@ -228,9 +230,9 @@ Mana
     expect(html).toContain("<dd>Magical energy</dd>");
   });
 
-  it("flags unclosed frontmatter, unclosed display math, and missing footnotes", () => {
+  it("flags unclosed frontmatter, unclosed display math, and missing footnotes", async () => {
     const md = "---\ntitle: Unclosed\n\n$$\nx = 1\n\nNote[^1]";
-    const codes = lintDialectSource("pandoc", md).map((d) => d.code);
+    const codes = (await lintDialectSource("pandoc", md)).map((d) => d.code);
     expect(codes).toContain("pandoc-unclosed-frontmatter");
     expect(codes).toContain("pandoc-unclosed-math");
     expect(codes).toContain("pandoc-missing-footnote");

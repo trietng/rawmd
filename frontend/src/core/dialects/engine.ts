@@ -1,39 +1,4 @@
-import {
-  lintCommonMark,
-  renderCommonMarkPreview,
-} from "./commonmark/commonmark-dialect";
-import {
-  findRelativeImageRefs,
-  type DialectDiagnostic,
-  type RelativeImageRef,
-} from "./diagnostics";
-import {
-  DISCORD_MESSAGE_LIMIT,
-  DISCORD_NITRO_LIMIT,
-  lintDiscordMarkdown,
-  renderDiscordPreview,
-} from "./discord/discord-dialect";
-import {
-  lintGithubMarkdown,
-  renderGithubPreview,
-} from "./github/github-dialect";
-import {
-  lintObsidianMarkdown,
-  renderObsidianPreview,
-} from "./obsidian/obsidian-dialect";
-import {
-  lintPandocMarkdown,
-  renderPandocPreview,
-} from "./pandoc/pandoc-dialect";
-import {
-  lintRedditMarkdown,
-  normalizeForOldReddit,
-  renderRedditPreview,
-} from "./reddit/reddit-dialect";
-import {
-  lintRoyalRoadHtml,
-  renderRoyalRoadPreview,
-} from "./royalroad/royalroad-dialect";
+import type { DialectDiagnostic, RelativeImageRef } from "./diagnostics";
 import { DIALECT_META, type DialectId } from "./types";
 
 export interface ClipboardExportPayload {
@@ -44,51 +9,51 @@ export interface ClipboardExportPayload {
   exportWarning?: string;
 }
 
+export type ExportVariant = "default" | "royalroad-rich" | "royalroad-raw" | "old-reddit";
+
 export async function renderDialectPreview(
   dialect: DialectId,
   source: string
 ): Promise<string> {
   switch (dialect) {
     case "commonmark":
-      return renderCommonMarkPreview(source);
+      return (await import("./commonmark/commonmark-dialect")).renderCommonMarkPreview(source);
     case "github":
-      return renderGithubPreview(source);
+      return (await import("./github/github-dialect")).renderGithubPreview(source);
     case "reddit":
-      return renderRedditPreview(source);
+      return (await import("./reddit/reddit-dialect")).renderRedditPreview(source);
     case "obsidian":
-      return renderObsidianPreview(source);
+      return (await import("./obsidian/obsidian-dialect")).renderObsidianPreview(source);
     case "discord":
-      return renderDiscordPreview(source);
+      return (await import("./discord/discord-dialect")).renderDiscordPreview(source);
     case "pandoc":
-      return renderPandocPreview(source);
+      return (await import("./pandoc/pandoc-dialect")).renderPandocPreview(source);
     case "royalroad":
-      return renderRoyalRoadPreview(source);
+      return (await import("./royalroad/royalroad-dialect")).renderRoyalRoadPreview(source);
   }
 }
 
-export function lintDialectSource(
+export async function lintDialectSource(
   dialect: DialectId,
   source: string
-): DialectDiagnostic[] {
+): Promise<DialectDiagnostic[]> {
   switch (dialect) {
     case "commonmark":
-      return lintCommonMark(source);
+      return (await import("./commonmark/commonmark-dialect")).lintCommonMark(source);
     case "github":
-      return lintGithubMarkdown(source);
+      return (await import("./github/github-dialect")).lintGithubMarkdown(source);
     case "reddit":
-      return lintRedditMarkdown(source);
+      return (await import("./reddit/reddit-dialect")).lintRedditMarkdown(source);
     case "obsidian":
-      return lintObsidianMarkdown(source);
+      return (await import("./obsidian/obsidian-dialect")).lintObsidianMarkdown(source);
     case "discord":
-      return lintDiscordMarkdown(source);
+      return (await import("./discord/discord-dialect")).lintDiscordMarkdown(source);
     case "pandoc":
-      return lintPandocMarkdown(source);
+      return (await import("./pandoc/pandoc-dialect")).lintPandocMarkdown(source);
     case "royalroad":
-      return lintRoyalRoadHtml(source);
+      return (await import("./royalroad/royalroad-dialect")).lintRoyalRoadHtml(source);
   }
 }
-
-export type ExportVariant = "default" | "royalroad-rich" | "royalroad-raw" | "old-reddit";
 
 export async function buildClipboardPayload(
   dialect: DialectId,
@@ -96,6 +61,7 @@ export async function buildClipboardPayload(
   variant: ExportVariant = "default"
 ): Promise<ClipboardExportPayload> {
   const isHtml = DIALECT_META[dialect].isHtml;
+  const { findRelativeImageRefs } = await import("./diagnostics");
   const relativeImages = findRelativeImageRefs(source, isHtml);
 
   if (dialect === "royalroad") {
@@ -113,6 +79,7 @@ export async function buildClipboardPayload(
       };
     }
 
+    const { renderRoyalRoadPreview } = await import("./royalroad/royalroad-dialect");
     const sanitizedHtml = await renderRoyalRoadPreview(source);
     return {
       label: "Rich Royal Road HTML",
@@ -130,6 +97,7 @@ export async function buildClipboardPayload(
         : undefined;
 
     if (variant === "old-reddit") {
+      const { normalizeForOldReddit } = await import("./reddit/reddit-dialect");
       return {
         label: "Old-Reddit Safe Markdown",
         plainText: normalizeForOldReddit(source),
@@ -147,6 +115,9 @@ export async function buildClipboardPayload(
   }
 
   if (dialect === "discord") {
+    const { DISCORD_MESSAGE_LIMIT, DISCORD_NITRO_LIMIT } = await import(
+      "./discord/discord-dialect"
+    );
     const warnings: string[] = [];
     if (source.length > DISCORD_NITRO_LIMIT) {
       warnings.push(

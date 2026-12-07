@@ -20,9 +20,7 @@ import type {
 } from "@/core/security/credential-vault";
 import { pickOfflineDirectory } from "@/core/vfs/offline/offline-provider";
 import { getAvailableProviderKinds } from "@/core/vfs/registry";
-import { S3Provider } from "@/core/vfs/s3/s3-provider";
 import type { MountConfig, ProviderKind } from "@/core/vfs/types";
-import { WebDavProvider } from "@/core/vfs/webdav/webdav-provider";
 import { getRuntimeKind } from "@/platform/runtime";
 import {
   AppModal,
@@ -265,6 +263,7 @@ export function MountModal({
     try {
       const sub = buildSubmission();
       if (sub.config.kind === "s3" && sub.secret && "accessKeyId" in sub.secret) {
+        const { S3Provider } = await import("@/core/vfs/s3/s3-provider");
         const provider = new S3Provider(sub.config, { credentials: sub.secret });
         const res = await provider.testConnection();
         setTestResult(res);
@@ -273,6 +272,7 @@ export function MountModal({
         sub.secret &&
         "authType" in sub.secret
       ) {
+        const { WebDavProvider } = await import("@/core/vfs/webdav/webdav-provider");
         const provider = new WebDavProvider(sub.config, { credentials: sub.secret });
         const res = await provider.testConnection();
         setTestResult(res);

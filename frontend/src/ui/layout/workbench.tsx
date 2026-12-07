@@ -44,11 +44,11 @@ import {
   type DialectId,
 } from "@/core/dialects/types";
 import { DraftBuffer } from "@/core/drafts/draft-buffer";
-import { extractDocumentOutline } from "@/core/navigation/outline";
-import {
-  clearWorkspaceFileCache,
-  type SearchableOpenTab,
-  type WorkspaceSearchHit,
+import type { OutlineSymbol } from "@/core/navigation/outline";
+import { clearWorkspaceFileCache } from "@/core/navigation/workspace-file-cache";
+import type {
+  SearchableOpenTab,
+  WorkspaceSearchHit,
 } from "@/core/navigation/workspace-index";
 import { sharedCredentialVault } from "@/core/security/credential-vault";
 import { AssetBlobCache } from "@/core/vfs/asset-cache";
@@ -94,10 +94,7 @@ import type {
   PaletteMode,
 } from "@/ui/overlays/command-palette";
 import { OutlinePanel } from "@/ui/overlays/outline-panel";
-import {
-  PreviewPane,
-  type PreviewPaneHandle,
-} from "@/ui/preview/preview-pane";
+import type { PreviewPaneHandle } from "@/ui/preview/preview-pane";
 import {
   createScratchStarterTabs,
   getStarterFiles,
@@ -146,6 +143,11 @@ const CommandPalette = lazy(() =>
 const WorkspaceSearchModal = lazy(() =>
   import("@/ui/overlays/workspace-search-modal").then((m) => ({
     default: m.WorkspaceSearchModal,
+  }))
+);
+const PreviewPane = lazy(() =>
+  import("@/ui/preview/preview-pane").then((m) => ({
+    default: m.PreviewPane,
   }))
 );
 
@@ -278,16 +280,33 @@ export function Workbench() {
   tabsRef.current = tabs;
   activeTabIdRef.current = activeTabId;
 
-  const providers = useMemo(() => {
-    const map = new Map<string, DirectoryProvider>();
-    for (const mount of mounts) {
-      try {
-        map.set(mount.id, createProvider(mount));
-      } catch {
-        // Ignore providers unavailable in the active runtime.
+  const [providers, setProviders] = useState<Map<string, DirectoryProvider>>(
+    () => new Map()
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const next = new Map<string, DirectoryProvider>();
+      for (const mount of mounts) {
+        const existing = providersRef.current.get(mount.id);
+        if (existing) {
+          next.set(mount.id, existing);
+          continue;
+        }
+        try {
+          next.set(mount.id, await createProvider(mount));
+        } catch {
+          // Ignore providers unavailable in the active runtime.
+        }
       }
-    }
-    return map;
+      if (!cancelled) {
+        setProviders(next);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [mounts]);
   providersRef.current = providers;
 
@@ -536,11 +555,29 @@ export function Workbench() {
     [activeTab]
   );
 
-  const documentOutline = useMemo(
-    () =>
-      activeTab ? extractDocumentOutline(activeTab.content, activeDialect) : [],
-    [activeTab, activeDialect]
-  );
+  const [documentOutline, setDocumentOutline] = useState<OutlineSymbol[]>([]);
+
+  const needsOutline =
+    (!settings.zenMode && showSidebar && sidebarTab === "outline") || paletteOpen;
+
+  useEffect(() => {
+    if (!activeTab) {
+      setDocumentOutline([]);
+      return;
+    }
+    if (!needsOutline) {
+      return;
+    }
+    let cancelled = false;
+    void import("@/core/navigation/outline").then(({ extractDocumentOutline }) => {
+      if (!cancelled) {
+        setDocumentOutline(extractDocumentOutline(activeTab.content, activeDialect));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, activeDialect, needsOutline]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", settings.theme);
@@ -926,7 +963,7 @@ export function Workbench() {
           passphrase,
         });
       }
-      const provider = createProvider(config);
+      const provider = await createProvider(config);
       const test = await provider.testConnection();
       if (!test.ok) {
         if (secret) {
@@ -1875,17 +1912,19 @@ export function Workbench() {
 
           {!settings.zenMode && showPreview && activeTab && (
             <div className={styles.previewArea}>
-              <PreviewPane
-                ref={previewRef}
-                source={activeTab.content}
-                dialect={activeDialect}
-                documentPath={activeTab.path}
-                provider={activeProvider}
-                assetCache={assetCacheRef.current}
-                appTheme={settings.theme}
-                onScrollRatio={(ratio) => editorRef.current?.scrollToRatio(ratio)}
-                onNotify={notify}
-              />
+              <Suspense fallback={null}>
+                <PreviewPane
+                  ref={previewRef}
+                  source={activeTab.content}
+                  dialect={activeDialect}
+                  documentPath={activeTab.path}
+                  provider={activeProvider}
+                  assetCache={assetCacheRef.current}
+                  appTheme={settings.theme}
+                  onScrollRatio={(ratio) => editorRef.current?.scrollToRatio(ratio)}
+                  onNotify={notify}
+                />
+              </Suspense>
             </div>
           )}
         </div>

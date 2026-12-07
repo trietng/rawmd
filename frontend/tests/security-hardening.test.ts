@@ -132,7 +132,7 @@ describe("Security Hardening: XSS Fuzzing Across All 4 Dialects", () => {
 });
 
 describe("Security Hardening: Runtime & Credential Isolation", () => {
-  it("enforces strict Web vs Desktop VFS provider isolation", () => {
+  it("enforces strict Web vs Desktop VFS provider isolation", async () => {
     const webKinds = getAvailableProviderKinds("web");
     const desktopKinds = getAvailableProviderKinds("desktop");
 
@@ -156,8 +156,12 @@ describe("Security Hardening: Runtime & Credential Isolation", () => {
       assetsDir: "/assets",
     };
 
-    expect(() => createProvider(offlineMount, "web")).toThrow(/not available in the web runtime/i);
-    expect(() => createProvider(idbMount, "desktop")).toThrow(/not available in the desktop runtime/i);
+    await expect(createProvider(offlineMount, "web")).rejects.toThrow(
+      /not available in the web runtime/i
+    );
+    await expect(createProvider(idbMount, "desktop")).rejects.toThrow(
+      /not available in the desktop runtime/i
+    );
   });
 
   it("binds AES-256-GCM ciphertext to mountId via AAD so swapped secrets fail decryption", async () => {

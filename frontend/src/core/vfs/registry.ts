@@ -1,8 +1,4 @@
 import { getRuntimeKind, type RuntimeKind } from "@/platform/runtime";
-import { IndexedDbProvider } from "./indexeddb/indexeddb-provider";
-import { OfflineFsProvider } from "./offline/offline-provider";
-import { S3Provider } from "./s3/s3-provider";
-import { WebDavProvider } from "./webdav/webdav-provider";
 import {
   VfsError,
   type DirectoryProvider,
@@ -35,10 +31,14 @@ export function isProviderAllowedForRuntime(
   return getAvailableProviderKinds(runtime).includes(kind);
 }
 
-export function createProvider(
+/**
+ * Lazily instantiates a VFS provider so remote clients (`aws4fetch`, `webdav`,
+ * `fast-xml-parser`) and non-active runtime providers stay out of the entry bundle.
+ */
+export async function createProvider(
   config: MountConfig,
   runtime: RuntimeKind = getRuntimeKind()
-): DirectoryProvider {
+): Promise<DirectoryProvider> {
   if (!isProviderAllowedForRuntime(config.kind, runtime)) {
     throw new VfsError(
       "UNAVAILABLE",
@@ -47,14 +47,22 @@ export function createProvider(
   }
 
   switch (config.kind) {
-    case "indexeddb":
+    case "indexeddb": {
+      const { IndexedDbProvider } = await import("./indexeddb/indexeddb-provider");
       return new IndexedDbProvider(config);
-    case "offline":
+    }
+    case "offline": {
+      const { OfflineFsProvider } = await import("./offline/offline-provider");
       return new OfflineFsProvider(config);
-    case "s3":
+    }
+    case "s3": {
+      const { S3Provider } = await import("./s3/s3-provider");
       return new S3Provider(config);
-    case "webdav":
+    }
+    case "webdav": {
+      const { WebDavProvider } = await import("./webdav/webdav-provider");
       return new WebDavProvider(config);
+    }
   }
 }
 

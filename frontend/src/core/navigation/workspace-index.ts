@@ -9,14 +9,14 @@ import type {
   WorkerSearchRequest,
   WorkerSearchResponse,
 } from "./search-worker";
+import {
+  clearWorkspaceFileCache,
+  getCachedMountFiles,
+  setCachedMountFiles,
+  type WorkspaceFileItem,
+} from "./workspace-file-cache";
 
-export interface WorkspaceFileItem {
-  mountId: string;
-  mountLabel: string;
-  path: string;
-  name: string;
-  isText: boolean;
-}
+export { clearWorkspaceFileCache, type WorkspaceFileItem };
 
 export interface SearchableOpenTab {
   tabId: string;
@@ -63,21 +63,6 @@ const BINARY_EXT_RE =
 
 export function isSearchableTextFile(name: string): boolean {
   return !BINARY_EXT_RE.test(name);
-}
-
-// Per-mount file list cache invalidated by refreshSignal / mount changes.
-interface MountFileCacheEntry {
-  cacheKey: string;
-  files: WorkspaceFileItem[];
-}
-const fileListCache = new Map<string, MountFileCacheEntry>();
-
-export function clearWorkspaceFileCache(mountId?: string): void {
-  if (mountId) {
-    fileListCache.delete(mountId);
-  } else {
-    fileListCache.clear();
-  }
 }
 
 async function collectFilesForMount(
@@ -138,13 +123,13 @@ export async function collectWorkspaceFiles(
 
     if (cacheVersion !== undefined) {
       const key = `${mount.id}::${mount.label}::${cacheVersion}`;
-      const cached = fileListCache.get(mount.id);
-      if (cached && cached.cacheKey === key) {
-        results.push(...cached.files);
+      const cached = getCachedMountFiles(mount.id, key);
+      if (cached) {
+        results.push(...cached);
         continue;
       }
       const files = await collectFilesForMount(mount, provider, maxFilesPerMount);
-      fileListCache.set(mount.id, { cacheKey: key, files });
+      setCachedMountFiles(mount.id, key, files);
       results.push(...files);
     } else {
       const files = await collectFilesForMount(mount, provider, maxFilesPerMount);

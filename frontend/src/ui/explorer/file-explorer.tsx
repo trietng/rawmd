@@ -19,11 +19,6 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DIALECT_META, inferDialectFromPath } from "@/core/dialects/types";
-import {
-  buildDirectoryZip,
-  exportBytesToDestination,
-} from "@/core/vfs/export-utils";
-import { IndexedDbProvider } from "@/core/vfs/indexeddb/indexeddb-provider";
 import { dirname, joinPath, normalizePath } from "@/core/vfs/path-utils";
 import { isDefaultMount } from "@/core/vfs/registry";
 import type { DirectoryProvider, FileEntry, MountConfig } from "@/core/vfs/types";
@@ -65,6 +60,23 @@ type PromptAction =
 interface DeleteTarget {
   mountId: string;
   entry: FileEntry;
+}
+
+interface ZipCapableProvider extends DirectoryProvider {
+  exportZip(): Promise<Uint8Array>;
+  importZip(bytes: Uint8Array): Promise<number>;
+}
+
+function isZipCapableProvider(
+  provider: DirectoryProvider | undefined
+): provider is ZipCapableProvider {
+  return Boolean(
+    provider &&
+      "exportZip" in provider &&
+      typeof (provider as Partial<ZipCapableProvider>).exportZip === "function" &&
+      "importZip" in provider &&
+      typeof (provider as Partial<ZipCapableProvider>).importZip === "function"
+  );
 }
 
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
@@ -304,10 +316,12 @@ export function FileExplorer({
       return;
     }
     try {
-      const zipBytes =
-        provider instanceof IndexedDbProvider
-          ? await provider.exportZip()
-          : await buildDirectoryZip(provider, "/");
+      const { buildDirectoryZip, exportBytesToDestination } = await import(
+        "@/core/vfs/export-utils"
+      );
+      const zipBytes = isZipCapableProvider(provider)
+        ? await provider.exportZip()
+        : await buildDirectoryZip(provider, "/");
       const slug = slugifyLabel(mountLabel);
       const unixTimestamp = Math.floor(Date.now() / 1000);
       const res = await exportBytesToDestination({
@@ -326,6 +340,7 @@ export function FileExplorer({
     const provider = providers.get(mountId);
     if (!provider) return;
     try {
+      const { exportBytesToDestination } = await import("@/core/vfs/export-utils");
       const { data, mimeType } = await provider.readBytes(entry.path);
       const res = await exportBytesToDestination({
         fileName: entry.name,
@@ -343,6 +358,9 @@ export function FileExplorer({
     const provider = providers.get(mountId);
     if (!provider) return;
     try {
+      const { buildDirectoryZip, exportBytesToDestination } = await import(
+        "@/core/vfs/export-utils"
+      );
       const mountLabel =
         mounts.find((m) => m.id === mountId)?.label ?? provider.label;
       const slug = slugifyLabel(mountLabel);
@@ -372,7 +390,7 @@ export function FileExplorer({
       return;
     }
     const provider = providers.get(mountId);
-    if (!(provider instanceof IndexedDbProvider)) {
+    if (!isZipCapableProvider(provider)) {
       return;
     }
     try {

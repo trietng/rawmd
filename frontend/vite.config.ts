@@ -31,6 +31,41 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "src"),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "vendor-react",
+              test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: "vendor-base-ui",
+              test: /node_modules[\\/](?:@base-ui|@floating-ui)[\\/]/,
+              priority: 25,
+            },
+            {
+              name: "vendor-codemirror",
+              test: /node_modules[\\/](?:@codemirror[\\/](?:view|state|language|commands|search|autocomplete|lint)|@lezer[\\/](?:common|highlight|lr)|style-mod|crelt|w3c-keyname|@marijn)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: "vendor-codemirror-langs",
+              test: /node_modules[\\/](?:@codemirror[\\/]lang-(?:markdown|html|css|javascript)|@lezer[\\/](?:markdown|html|css|javascript))[\\/]/,
+              priority: 18,
+            },
+            {
+              name: "vendor-markdown",
+              test: /node_modules[\\/](?:unified|remark-|rehype-|mdast-|hast-|micromark|unist-|parse5|entities|vfile|property-information|space-separated-tokens|comma-separated-tokens|zwitch|ccount|escape-string-regexp|longest-streak|character-entities|decode-named-character-reference|trim-lines|trough|bail|is-plain-obj|devlop|html-void-elements|stringify-entities|web-namespaces|inline-style-parser)/,
+              priority: 15,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     host: "127.0.0.1",
     port: Number(process.env.WAILS_VITE_PORT) || 9245,
