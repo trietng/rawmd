@@ -33,7 +33,7 @@ Most writing apps hide your formatting behind rich-text boxes that break when yo
 | `.gfm.md` | **GitHub Flavored Markdown** | Tables, task lists, footnotes, and GitHub callout alerts |
 | `.reddit.md` | **Reddit Markdown** | Spoilers (`>!text!<`), superscripts, 10k/40k char limits, Old Reddit copy |
 | `.obsidian.md` | **Obsidian Markdown** | `[[wikilinks]]`, `![[embeds]]`, `==highlights==`, callouts, and math |
-| `.discord.md` | **Discord Markdown** | `||spoilers||`, `__underline__`, `-# subtext`, and 2k/4k char limits |
+| `.discord.md` | **Discord Markdown** | `\|\|spoilers\|\|`, `__underline__`, `-# subtext`, and 2k/4k char limits |
 | `.pandoc.md` | **Pandoc Markdown** | `^sup^`, `~sub~`, definition lists, footnotes, citations, and math |
 | `.rr.html` | **Royal Road HTML** | Safe chapter HTML, LitRPG stat/callout tables, tag auto-close & linked tag rename, rich-text copy for Royal Road |
 
