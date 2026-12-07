@@ -45,11 +45,11 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Install Linux GTK/WebKit dependencies
+      - name: Install Linux GTK4/WebKitGTK 6.0 dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+          sudo apt-get install -y pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
 
       - name: Resolve application version
         shell: bash
@@ -73,7 +73,13 @@ jobs:
         run: go test -v ./internal/...
 
       - name: Build Wails v3 desktop binary
-        run: go build -tags production -ldflags="-s -w -X main.appVersion=${{ env.APP_VERSION }}" -o ${{ matrix.output_path }} .
+        shell: bash
+        run: |
+          LDFLAGS="-s -w -X main.appVersion=${APP_VERSION}"
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            LDFLAGS="${LDFLAGS} -H windowsgui"
+          fi
+          go build -tags production -trimpath -ldflags="${LDFLAGS}" -o "${{ matrix.output_path }}" .
 
       - name: Upload desktop artifact
         uses: actions/upload-artifact@v7
