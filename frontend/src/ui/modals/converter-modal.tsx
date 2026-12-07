@@ -28,6 +28,7 @@ import { sanitizePreviewHtml } from "@/core/dialects/sanitize-preview";
 import {
   DIALECT_LIST,
   DIALECT_META,
+  stripDialectExtension,
   type DialectId,
 } from "@/core/dialects/types";
 import styles from "./converter-modal.module.css";
@@ -44,9 +45,7 @@ interface ConverterModalProps {
 }
 
 function suggestConvertedFileName(fileName: string, targetDialect: DialectId): string {
-  const base = fileName
-    .replace(/\.(gfm|reddit|obsidian|discord|pandoc|rr)\.(md|html?)$/i, "")
-    .replace(/\.(md|html?|txt)$/i, "");
+  const base = stripDialectExtension(fileName);
   return `${base || "converted"}${DIALECT_META[targetDialect].defaultExtension}`;
 }
 

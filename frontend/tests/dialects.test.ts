@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  DIALECT_META,
   detectDialectHint,
   inferDialectFromPath,
   resolveDialect,
+  splitDialectExtension,
+  stripDialectExtension,
 } from "@/core/dialects/types";
 
 describe("dialect inference and resolution", () => {
@@ -19,11 +22,31 @@ describe("dialect inference and resolution", () => {
     expect(inferDialectFromPath("paper.pandoc.md")).toBe("pandoc");
   });
 
-  it("treats all .html and .htm files as royalroad", () => {
-    expect(inferDialectFromPath("chapter-01.html")).toBe("royalroad");
+  it("maps .rr.html and .rr.htm to royalroad and disables plain .html/.htm", () => {
+    expect(DIALECT_META.royalroad.defaultExtension).toBe(".rr.html");
     expect(inferDialectFromPath("chapter-01.rr.html")).toBe("royalroad");
-    expect(inferDialectFromPath("INTERLUDE.HTML")).toBe("royalroad");
-    expect(inferDialectFromPath("draft.htm")).toBe("royalroad");
+    expect(inferDialectFromPath("INTERLUDE.RR.HTML")).toBe("royalroad");
+    expect(inferDialectFromPath("draft.rr.htm")).toBe("royalroad");
+    expect(inferDialectFromPath("chapter-01.html")).toBe("commonmark");
+    expect(inferDialectFromPath("draft.htm")).toBe("commonmark");
+  });
+
+  it("splits and strips compound dialect extensions cleanly", () => {
+    expect(splitDialectExtension("chapter-01.rr.html")).toEqual({
+      stem: "chapter-01",
+      ext: ".rr.html",
+    });
+    expect(splitDialectExtension("notes.gfm.md")).toEqual({
+      stem: "notes",
+      ext: ".gfm.md",
+    });
+    expect(splitDialectExtension("vault.obsidian.md")).toEqual({
+      stem: "vault",
+      ext: ".obsidian.md",
+    });
+    expect(stripDialectExtension("chapter-01.rr.html")).toBe("chapter-01");
+    expect(stripDialectExtension("plain.md")).toBe("plain");
+    expect(stripDialectExtension("README")).toBe("README");
   });
 
   it("reads inline comment dialect hints from document head", () => {
@@ -39,6 +62,6 @@ describe("dialect inference and resolution", () => {
     const contentWithHint = "<!-- rawmd:dialect=github -->\n# Draft";
     expect(resolveDialect("draft.md", contentWithHint, null)).toBe("github");
     expect(resolveDialect("draft.md", contentWithHint, "reddit")).toBe("reddit");
-    expect(resolveDialect("chapter.html", "<p>Hi</p>", null)).toBe("royalroad");
+    expect(resolveDialect("chapter.rr.html", "<p>Hi</p>", null)).toBe("royalroad");
   });
 });

@@ -336,7 +336,7 @@ describe("IndexedDbProvider ZIP export and import", () => {
     });
 
     try {
-      await src.write("/chapters/ch1.html", "<p>LitRPG Chapter</p>");
+      await src.write("/chapters/ch1.rr.html", "<p>LitRPG Chapter</p>");
       const img = new Uint8Array([1, 2, 3, 4, 5]);
       await src.writeBytes("/assets/crest.png", img, "image/png");
 
@@ -344,7 +344,7 @@ describe("IndexedDbProvider ZIP export and import", () => {
       const count = await dst.importZip(archive);
       expect(count).toBe(2);
 
-      const ch = await dst.read("/chapters/ch1.html");
+      const ch = await dst.read("/chapters/ch1.rr.html");
       expect(ch.content).toBe("<p>LitRPG Chapter</p>");
 
       const loadedImg = await dst.readBytes("/assets/crest.png");

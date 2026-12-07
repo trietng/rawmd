@@ -562,7 +562,7 @@ export function FileExplorer({
 
   const promptDesc =
     promptAction?.kind === "create-file"
-      ? `Create a file inside ${promptAction.dirPath} (.md defaults to CommonMark; .html to Royal Road HTML).`
+      ? `Create a file inside ${promptAction.dirPath} (.md defaults to CommonMark; .rr.html to Royal Road HTML).`
       : promptAction?.kind === "create-folder"
         ? `Create a subfolder inside ${promptAction.dirPath}.`
         : "Enter a new filename or full virtual path inside this mount.";

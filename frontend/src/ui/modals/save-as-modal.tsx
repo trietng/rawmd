@@ -3,6 +3,7 @@ import { Field } from "@base-ui/react/field";
 import { Select } from "@base-ui/react/select";
 import { Check, ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { stripDialectExtension } from "@/core/dialects/types";
 import { normalizePath } from "@/core/vfs/path-utils";
 import type { MountConfig } from "@/core/vfs/types";
 import { useDraggableDialog } from "@/ui/common/use-draggable-dialog";
@@ -17,12 +18,7 @@ interface SaveAsModalProps {
 }
 
 function getSelectionEnd(name: string): number {
-  const compound = name.match(/\.(gfm|reddit|rr)\.(md|html?)$/i);
-  if (compound && compound.index !== undefined) {
-    return compound.index;
-  }
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? dot : name.length;
+  return stripDialectExtension(name).length;
 }
 
 export function SaveAsModal({

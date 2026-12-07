@@ -39,6 +39,8 @@ import {
   DIALECT_LIST,
   DIALECT_META,
   resolveDialect,
+  splitDialectExtension,
+  stripDialectExtension,
   type DialectId,
 } from "@/core/dialects/types";
 import { DraftBuffer } from "@/core/drafts/draft-buffer";
@@ -379,7 +381,7 @@ export function Workbench() {
 
         const rootEntries = await provider.list("/");
         const firstTextFiles = rootEntries
-          .filter((e) => e.kind === "file" && /\.(md|html|htm|txt)$/i.test(e.name))
+          .filter((e) => e.kind === "file" && /\.(md|rr\.html?|txt)$/i.test(e.name))
           .slice(0, 3);
 
         if (firstTextFiles.length > 0) {
@@ -801,10 +803,11 @@ export function Workbench() {
       }
       const fullPath = joinPath(dirPath, name);
       const dialect = resolveDialect(fullPath, "");
+      const titleStem = stripDialectExtension(name);
       const starter =
         dialect === "royalroad"
-          ? `<h1>${name.replace(/\.[^.]+$/, "")}</h1>\n\n<p></p>\n`
-          : `# ${name.replace(/\.[^.]+$/, "")}\n\n`;
+          ? `<h1>${titleStem}</h1>\n\n<p></p>\n`
+          : `# ${titleStem}\n\n`;
 
       await provider.write(fullPath, starter);
       setRefreshSignal((n) => n + 1);
@@ -1012,11 +1015,10 @@ export function Workbench() {
     async (conflict: ConflictState) => {
       const provider = providers.get(conflict.mountId);
       if (!provider) return;
-      const extIdx = conflict.fileName.lastIndexOf(".");
-      const copyName =
-        extIdx > 0
-          ? `${conflict.fileName.slice(0, extIdx)}.conflict-copy${conflict.fileName.slice(extIdx)}`
-          : `${conflict.fileName}.conflict-copy`;
+      const { stem, ext } = splitDialectExtension(conflict.fileName);
+      const copyName = ext
+        ? `${stem}.conflict-copy${ext}`
+        : `${conflict.fileName}.conflict-copy`;
       const copyPath = joinPath(dirname(conflict.filePath), copyName);
       await provider.write(copyPath, conflict.localContent);
       setConflictState(null);

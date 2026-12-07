@@ -30,7 +30,7 @@ A code-editor-style writing studio for writers who prefer **raw markup**.
 
 - **Mounted Directories**: Use the **Directories** sidebar to create, rename, move, or delete files and folders. On Web, files persist in **IndexedDB** with one-click ZIP export/import; on Desktop, mount any local OS folder with atomic saves.
 - **Paste or Drop Images**: Paste a screenshot or drag an image into the editor — it saves straight into \`./assets/\` and inserts dialect-aware markup.
-- **HTML Tag Auto-Close & Linked Rename**: In any \`.html\` file, renaming an opening tag like \`<p>\` or \`<div>\` updates its closing tag live.
+- **HTML Tag Auto-Close & Linked Rename**: In any \`.rr.html\` file, renaming an opening tag like \`<p>\` or \`<div>\` updates its closing tag live.
 - **Crash-Safe Draft Buffer**: Unsaved edits snapshot locally; press \`Ctrl+S\` (\`Cmd+S\`) to save cleanly.
 
 > Plain \`.md\` files default to **CommonMark**. Switch dialects anytime in the status bar below.

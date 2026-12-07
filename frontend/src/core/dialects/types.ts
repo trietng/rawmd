@@ -72,9 +72,10 @@ export const DIALECT_META: Record<DialectId, DialectMeta> = {
     id: "royalroad",
     label: "Royal Road HTML",
     shortLabel: "Royal Road HTML",
-    defaultExtension: ".html",
+    defaultExtension: ".rr.html",
     isHtml: true,
-    description: "Royal Road chapter HTML subset with LitRPG table ergonomics (default for all .html files)",
+    description:
+      "Royal Road chapter HTML subset with LitRPG table ergonomics (.rr.html)",
   },
 };
 
@@ -91,19 +92,55 @@ export const DIALECT_LIST: DialectMeta[] = [
 const DIALECT_HINT_RE =
   /<!--\s*rawmd:dialect\s*=\s*(commonmark|github|reddit|obsidian|discord|pandoc|royalroad)\s*-->/i;
 
+const COMPOUND_DIALECT_EXT_RE =
+  /\.(gfm|reddit|obsidian|discord|pandoc|rr)\.(md|html?)$/i;
+
+/**
+ * Splits a filename into `{ stem, ext }`, preserving compound dialect extensions
+ * like `.rr.html`, `.gfm.md`, `.obsidian.md`, etc.
+ */
+export function splitDialectExtension(fileName: string): {
+  stem: string;
+  ext: string;
+} {
+  const compound = fileName.match(COMPOUND_DIALECT_EXT_RE);
+  if (compound && compound.index !== undefined && compound.index > 0) {
+    return {
+      stem: fileName.slice(0, compound.index),
+      ext: fileName.slice(compound.index),
+    };
+  }
+  const dot = fileName.lastIndexOf(".");
+  if (dot > 0) {
+    return {
+      stem: fileName.slice(0, dot),
+      ext: fileName.slice(dot),
+    };
+  }
+  return { stem: fileName, ext: "" };
+}
+
+/**
+ * Strips any compound dialect extension (e.g. `.rr.html`, `.gfm.md`) or final
+ * single extension from a filename.
+ */
+export function stripDialectExtension(fileName: string): string {
+  return splitDialectExtension(fileName).stem;
+}
+
 /**
  * Infers the dialect from a filename or path:
+ * - .rr.html / .rr.htm -> royalroad
  * - .gfm.md -> github
  * - .reddit.md -> reddit
  * - .obsidian.md -> obsidian
  * - .discord.md -> discord
  * - .pandoc.md -> pandoc
  * - .md -> commonmark
- * - .html / .htm (including .rr.html) -> royalroad
  */
 export function inferDialectFromPath(filePath: string): DialectId {
   const lower = filePath.trim().toLowerCase();
-  if (lower.endsWith(".html") || lower.endsWith(".htm")) {
+  if (lower.endsWith(".rr.html") || lower.endsWith(".rr.htm")) {
     return "royalroad";
   }
   if (lower.endsWith(".gfm.md")) {

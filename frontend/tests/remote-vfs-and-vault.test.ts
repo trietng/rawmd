@@ -357,15 +357,15 @@ describe("S3Provider (SigV4 + XML + ETag conflict)", () => {
     expect(sawSigV4()).toBe(true);
 
     await provider.mkdir("/chapters");
-    const w = await provider.write("/chapters/ch1.html", "<p>Hello R2</p>");
+    const w = await provider.write("/chapters/ch1.rr.html", "<p>Hello R2</p>");
     expect(w.version).toBeTruthy();
 
-    const r = await provider.read("/chapters/ch1.html");
+    const r = await provider.read("/chapters/ch1.rr.html");
     expect(r.content).toBe("<p>Hello R2</p>");
 
     // Stale ETag raises CONFLICT.
     await expect(
-      provider.write("/chapters/ch1.html", "Stale", "wrong-etag")
+      provider.write("/chapters/ch1.rr.html", "Stale", "wrong-etag")
     ).rejects.toMatchObject({ code: "CONFLICT" });
 
     // Binary image round-trip.
@@ -375,7 +375,7 @@ describe("S3Provider (SigV4 + XML + ETag conflict)", () => {
     expect(Array.from(loadedPng.data)).toEqual(Array.from(png));
 
     // Rename & list root.
-    await provider.rename("/chapters/ch1.html", "/chapters/ch1-final.html");
+    await provider.rename("/chapters/ch1.rr.html", "/chapters/ch1-final.rr.html");
     const rootList = await provider.list("/");
     expect(rootList.map((e) => `${e.kind}:${e.name}`)).toEqual([
       "directory:assets",
@@ -383,10 +383,10 @@ describe("S3Provider (SigV4 + XML + ETag conflict)", () => {
     ]);
 
     const chList = await provider.list("/chapters");
-    expect(chList.map((e) => e.name)).toEqual(["ch1-final.html"]);
+    expect(chList.map((e) => e.name)).toEqual(["ch1-final.rr.html"]);
 
-    await provider.delete("/chapters/ch1-final.html");
-    expect(await provider.stat("/chapters/ch1-final.html")).toBeNull();
+    await provider.delete("/chapters/ch1-final.rr.html");
+    expect(await provider.stat("/chapters/ch1-final.rr.html")).toBeNull();
   });
 });
 
