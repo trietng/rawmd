@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "VERSION"
       - "frontend/**"
       - ".github/workflows/deploy-web.yml"
   workflow_dispatch:

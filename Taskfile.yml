@@ -68,3 +68,23 @@ tasks:
     summary: Builds and runs the Docker image
     cmds:
       - task: common:run:docker
+
+  version:check:
+    summary: Verifies VERSION matches package.json, build/config.yml, and Android Gradle
+    cmds:
+      - node scripts/sync-version.mjs --check
+
+  version:sync:
+    summary: Syncs all manifest and Wails build assets from root VERSION file
+    cmds:
+      - node scripts/sync-version.mjs --sync
+      - task: common:update:build-assets
+
+  version:set:
+    summary: "Sets a new version (usage: task version:set VERSION=0.2.0) and regenerates build assets"
+    preconditions:
+      - sh: test -n '{{.VERSION}}'
+        msg: "Specify VERSION, e.g. task version:set VERSION=0.2.0"
+    cmds:
+      - node scripts/sync-version.mjs {{.VERSION}}
+      - task: common:update:build-assets

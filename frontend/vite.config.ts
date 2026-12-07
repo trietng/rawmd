@@ -7,13 +7,24 @@ import wails from "@wailsio/runtime/plugins/vite";
 const bindingsDir = path.resolve(import.meta.dirname, "bindings");
 const isVitest = Boolean(process.env.VITEST);
 const enableWailsPlugin = !isVitest && existsSync(bindingsDir);
+const versionFilePath = path.resolve(import.meta.dirname, "..", "VERSION");
 const pkg = JSON.parse(
   readFileSync(path.resolve(import.meta.dirname, "package.json"), "utf8")
 ) as { version?: string };
 
+function resolveAppVersion(): string {
+  const fromEnv = process.env.APP_VERSION?.trim().replace(/^v/, "");
+  if (fromEnv) return fromEnv;
+  if (existsSync(versionFilePath)) {
+    const fromFile = readFileSync(versionFilePath, "utf8").trim().replace(/^v/, "");
+    if (fromFile) return fromFile;
+  }
+  return pkg.version ?? "0.1.0";
+}
+
 export default defineConfig({
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version ?? "0.1.0"),
+    __APP_VERSION__: JSON.stringify(resolveAppVersion()),
   },
   resolve: {
     alias: {

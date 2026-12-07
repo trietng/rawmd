@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"log"
+	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	appservice "rawmd/internal/app"
@@ -15,7 +16,18 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-const appVersion = "0.1.0"
+//go:embed VERSION
+var embeddedVersion string
+
+// appVersion may be overridden at build time via -ldflags "-X main.appVersion=1.2.3".
+var appVersion string
+
+func resolveAppVersion() string {
+	if v := strings.TrimPrefix(strings.TrimSpace(appVersion), "v"); v != "" {
+		return v
+	}
+	return strings.TrimSpace(embeddedVersion)
+}
 
 func init() {
 	application.RegisterEvent[offlinefs.FileChangeEvent](offlinefs.FileChangeEventName)
@@ -49,7 +61,7 @@ func main() {
 		Name:        "rawmd",
 		Description: "Code-editor-style Markdown and HTML studio for writers",
 		Services: []application.Service{
-			application.NewService(appservice.NewService(appVersion)),
+			application.NewService(appservice.NewService(resolveAppVersion())),
 			application.NewService(config.NewService()),
 			application.NewService(httpbridge.NewService()),
 			application.NewService(offlineSvc),

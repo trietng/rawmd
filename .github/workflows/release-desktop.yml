@@ -51,6 +51,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
 
+      - name: Resolve application version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            APP_VERSION="${GITHUB_REF_NAME#v}"
+          else
+            APP_VERSION="$(tr -d '\r\n' < VERSION)"
+          fi
+          echo "APP_VERSION=${APP_VERSION}" >> "$GITHUB_ENV"
+          echo "Building rawmd version ${APP_VERSION}"
+
       - name: Build embedded frontend assets
         working-directory: frontend
         run: |
@@ -62,7 +73,7 @@ jobs:
         run: go test -v ./internal/...
 
       - name: Build Wails v3 desktop binary
-        run: go build -tags production -ldflags="-s -w" -o ${{ matrix.output_path }} .
+        run: go build -tags production -ldflags="-s -w -X main.appVersion=${{ env.APP_VERSION }}" -o ${{ matrix.output_path }} .
 
       - name: Upload desktop artifact
         uses: actions/upload-artifact@v7
