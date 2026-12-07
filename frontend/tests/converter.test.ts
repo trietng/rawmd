@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { convertDialect } from "@/core/dialects/converter/convert-dialect";
+import { WarningCollector } from "@/core/dialects/converter/warning-collector";
+import { getDialectCodec } from "@/core/dialects/ir/codecs";
+import type { IrDocument } from "@/core/dialects/ir/ir-types";
 import { inferDialectFromPath, type DialectId } from "@/core/dialects/types";
 import { getStarterFiles } from "@/ui/workspace/starter-tabs";
 
@@ -150,5 +153,156 @@ describe("Cross-Dialect Converter: Markdown <-> Markdown", () => {
     expect(features).toContain("Strikethrough <s>");
     expect(res.output).toContain("Stat | Value");
     expect(res.output).toContain("HP | 90 100");
+  });
+});
+
+describe("Hub-and-Spoke IR: Fast-Path, Full Matrix & Future Dialect Nodes", () => {
+  it("preserves original formatting verbatim on lossless Markdown -> Markdown fast-path while still reporting IR warnings", async () => {
+    const cm = [
+      "Heading",
+      "=======",
+      "",
+      "* Bullet with _underscore_ emphasis",
+      "* Reference [docs][1]",
+      "",
+      '<div style="color: red">Styled</div>',
+      "<script>alert(1)</script>",
+      "",
+      "[1]: https://example.com",
+      "",
+    ].join("\n");
+
+    const res = await convertDialect(cm, "commonmark", "github");
+    expect(res.output).toBe(cm);
+    const features = res.warnings.map((w) => w.feature);
+    expect(features).toContain("Inline style");
+    expect(features).toContain("HTML <script>");
+    expect(res.isIrreversible).toBe(true);
+  });
+
+  it("preserves pure CommonMark prose untouched on GitHub -> CommonMark with zero warnings", async () => {
+    const pureProse = "* Item one\n* Item _two_\n";
+    const res = await convertDialect(pureProse, "github", "commonmark");
+    expect(res.output).toBe(pureProse);
+    expect(res.warnings).toHaveLength(0);
+    expect(res.isIrreversible).toBe(false);
+  });
+
+  it("rewrites code fences to 4-space indentation when normalizeOldRedditFences is enabled", async () => {
+    const gfm = "Intro\n\n```ts\nconst x = 1;\n```\n";
+    const normalized = await convertDialect(gfm, "github", "reddit", {
+      normalizeOldRedditFences: true,
+    });
+    expect(normalized.output).not.toContain("```");
+    expect(normalized.output).toContain("    const x = 1;");
+    expect(normalized.warnings.some((w) => w.feature === "Fenced Code Block")).toBe(true);
+  });
+
+  it("converts rich fixtures across all 12 dialect pairs cleanly", async () => {
+    const fixtures: Record<DialectId, string> = {
+      commonmark: "# Title\n\n* Alpha\n* Beta with **bold** and `code`.\n\n---\n\n> Quoted.\n",
+      github:
+        "---\ntitle: Spec\n---\n\n> [!TIP]\n> Use IR.\n\n- [x] Done\n\n| K | V |\n| - | - |\n| HP | ~~90~~ 100 |\n\nNote[^1].\n\n[^1]: Ref.",
+      reddit:
+        "Check r/writing and u/author: >!hidden!< ^(sup) ~~strike~~\n\n| A | B |\n| - | - |\n| 1 | 2 |",
+      royalroad:
+        '<h2>Chapter 1</h2><p><u>Alert</u><sup>1</sup><sub>a</sub> <s>old</s></p><table style="width:100%"><tbody><tr><th colspan="2">Status</th></tr><tr><td>MP</td><td>50</td></tr></tbody></table>',
+    };
+
+    const dialects: DialectId[] = ["commonmark", "github", "reddit", "royalroad"];
+    for (const from of dialects) {
+      for (const to of dialects) {
+        if (from === to) continue;
+        const res = await convertDialect(fixtures[from], from, to);
+        expect(res.output.trim().length, `${from} -> ${to}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("emits every upcoming Obsidian, Discord, and Pandoc IR node safely across all registered codecs", async () => {
+    const futureDoc: IrDocument = {
+      children: [
+        {
+          type: "callout",
+          kind: "tip",
+          title: "Obsidian Tip",
+          foldable: "open",
+          line: 1,
+          children: [
+            {
+              type: "paragraph",
+              line: 2,
+              children: [
+                { type: "highlight", line: 2, children: [{ type: "text", value: "Marked", line: 2 }] },
+                { type: "text", value: " ", line: 2 },
+                {
+                  type: "link",
+                  kind: "wikilink",
+                  url: "World-Lore.md",
+                  target: "World-Lore",
+                  line: 2,
+                  children: [{ type: "text", value: "Lore", line: 2 }],
+                },
+                { type: "text", value: " ", line: 2 },
+                { type: "embed", target: "Map.png", alias: "World Map", line: 2 },
+              ],
+            },
+          ],
+        },
+        {
+          type: "subtext",
+          line: 4,
+          children: [
+            { type: "underline", line: 4, children: [{ type: "text", value: "Discord note", line: 4 }] },
+            { type: "text", value: " ", line: 4 },
+            { type: "spoiler", line: 4, children: [{ type: "text", value: "secret", line: 4 }] },
+          ],
+        },
+        {
+          type: "definitionList",
+          line: 6,
+          items: [
+            {
+              line: 6,
+              term: [{ type: "text", value: "Mana", line: 6 }],
+              descriptions: [
+                {
+                  type: "paragraph",
+                  line: 7,
+                  children: [
+                    { type: "mathInline", value: "E = mc^2", line: 7 },
+                    { type: "text", value: " ", line: 7 },
+                    { type: "citation", keys: ["smith2020"], raw: "[@smith2020]", line: 7 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          type: "mathBlock",
+          value: "\\sum_{i=1}^n i",
+          line: 9,
+        },
+      ],
+      footnotes: [],
+    };
+
+    const allDialects: DialectId[] = ["commonmark", "github", "reddit", "royalroad"];
+    for (const target of allDialects) {
+      const warnings = new WarningCollector();
+      const out = await getDialectCodec(target).emit(futureDoc, {
+        from: "github",
+        to: target,
+        options: {},
+        warnings,
+      });
+      expect(out.trim().length, `emit future IR to ${target}`).toBeGreaterThan(0);
+      expect(out).toContain("Marked");
+      expect(out).toContain("World Map");
+      expect(out).toContain("Mana");
+      expect(out).toContain("[@smith2020]");
+      expect(warnings.hasAny()).toBe(true);
+    }
   });
 });
