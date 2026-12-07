@@ -141,7 +141,15 @@ func (s *Service) WriteExport(exportDir, fileName, dataBase64 string) (string, e
 
 func splitExportName(fileName string) (string, string) {
 	lower := strings.ToLower(fileName)
-	for _, compound := range []string{".gfm.md", ".reddit.md", ".rr.html", ".rr.htm"} {
+	for _, compound := range []string{
+		".gfm.md",
+		".reddit.md",
+		".obsidian.md",
+		".discord.md",
+		".pandoc.md",
+		".rr.html",
+		".rr.htm",
+	} {
 		if strings.HasSuffix(lower, compound) && len(fileName) > len(compound) {
 			cut := len(fileName) - len(compound)
 			return fileName[:cut], fileName[cut:]

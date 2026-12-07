@@ -160,6 +160,85 @@ const REDDIT_SNIPPETS: Completion[] = [
   }),
 ];
 
+const OBSIDIAN_SNIPPETS: Completion[] = [
+  snippetCompletion("> [!${note}]+ ${Callout Title}\n> ${Body text}", {
+    label: "obs-callout",
+    detail: "obsidian foldable callout",
+    type: "text",
+  }),
+  snippetCompletion("[[${Note Name}|${Display Label}]]", {
+    label: "obs-wikilink",
+    detail: "obsidian wikilink",
+    type: "text",
+  }),
+  snippetCompletion("![[${Note or Asset}]]", {
+    label: "obs-embed",
+    detail: "obsidian transclusion embed",
+    type: "text",
+  }),
+  snippetCompletion("==${highlighted text}==", {
+    label: "obs-highlight",
+    detail: "obsidian highlight",
+    type: "text",
+  }),
+  snippetCompletion("$$\n${E = mc^2}\n$$", {
+    label: "obs-math",
+    detail: "latex display math block",
+    type: "text",
+  }),
+];
+
+const DISCORD_SNIPPETS: Completion[] = [
+  snippetCompletion("||${hidden spoiler text}||", {
+    label: "dc-spoiler",
+    detail: "discord spoiler",
+    type: "text",
+  }),
+  snippetCompletion("__${underlined text}__", {
+    label: "dc-underline",
+    detail: "discord underline",
+    type: "text",
+  }),
+  snippetCompletion("-# ${small muted subtext}", {
+    label: "dc-subtext",
+    detail: "discord subtext line",
+    type: "text",
+  }),
+  snippetCompletion("```${ts}\n${code}\n```", {
+    label: "dc-code",
+    detail: "discord syntax-highlighted code block",
+    type: "text",
+  }),
+];
+
+const PANDOC_SNIPPETS: Completion[] = [
+  snippetCompletion("---\ntitle: ${Document Title}\nauthor: ${Author}\ndate: ${2026-01-01}\n---\n", {
+    label: "pandoc-meta",
+    detail: "pandoc yaml metadata block",
+    type: "text",
+  }),
+  snippetCompletion("$$\n${\\sum_{i=1}^n i}\n$$", {
+    label: "pandoc-math",
+    detail: "pandoc display math block",
+    type: "text",
+  }),
+  snippetCompletion("${Term}\n:   ${Definition text}", {
+    label: "pandoc-def",
+    detail: "pandoc definition list",
+    type: "text",
+  }),
+  snippetCompletion("[@${citationKey}]", {
+    label: "pandoc-cite",
+    detail: "pandoc bibliography citation",
+    type: "text",
+  }),
+  snippetCompletion("[^${1}]\n\n[^${1}]: ${Footnote text.}", {
+    label: "pandoc-footnote",
+    detail: "pandoc footnote reference and definition",
+    type: "text",
+  }),
+];
+
 function createDialectCompletionSource(dialect: DialectId) {
   return (context: CompletionContext): CompletionResult | null => {
     const word = context.matchBefore(/[<a-zA-Z0-9_-]+/);
@@ -187,6 +266,30 @@ function createDialectCompletionSource(dialect: DialectId) {
       return {
         from: word.from,
         options: REDDIT_SNIPPETS,
+        validFor: /^[a-zA-Z0-9_-]*$/,
+      };
+    }
+
+    if (dialect === "obsidian") {
+      return {
+        from: word.from,
+        options: OBSIDIAN_SNIPPETS,
+        validFor: /^[a-zA-Z0-9_-]*$/,
+      };
+    }
+
+    if (dialect === "discord") {
+      return {
+        from: word.from,
+        options: DISCORD_SNIPPETS,
+        validFor: /^[a-zA-Z0-9_-]*$/,
+      };
+    }
+
+    if (dialect === "pandoc") {
+      return {
+        from: word.from,
+        options: PANDOC_SNIPPETS,
         validFor: /^[a-zA-Z0-9_-]*$/,
       };
     }

@@ -35,12 +35,15 @@ export function StatusBar({
   const dialectMeta = DIALECT_META[dialect];
   const redditOverComment = dialect === "reddit" && stats.chars > 10_000;
   const redditOverPost = dialect === "reddit" && stats.chars > 40_000;
+  const discordOverStandard = dialect === "discord" && stats.chars > 2_000;
+  const discordOverNitro = dialect === "discord" && stats.chars > 4_000;
 
-  const charClass = redditOverPost
-    ? styles.dangerText
-    : redditOverComment
-      ? styles.warningText
-      : undefined;
+  const charClass =
+    redditOverPost || discordOverNitro
+      ? styles.dangerText
+      : redditOverComment || discordOverStandard
+        ? styles.warningText
+        : undefined;
 
   return (
     <footer className={styles.statusBar}>
@@ -174,12 +177,18 @@ export function StatusBar({
               content={
                 dialect === "reddit"
                   ? "Reddit limits: 10,000 chars (comment) / 40,000 chars (post)"
-                  : "Total characters"
+                  : dialect === "discord"
+                    ? "Discord limits: 2,000 chars (standard) / 4,000 chars (Nitro)"
+                    : "Total characters"
               }
             >
               <span className={charClass}>
                 {stats.chars.toLocaleString()}
-                {dialect === "reddit" ? " / 40k chars" : " chars"}
+                {dialect === "reddit"
+                  ? " / 40k chars"
+                  : dialect === "discord"
+                    ? " / 2k chars"
+                    : " chars"}
               </span>
             </AppTooltip>
 

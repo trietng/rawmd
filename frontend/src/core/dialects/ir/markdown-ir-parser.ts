@@ -26,6 +26,7 @@ import { unified } from "unified";
 import { offsetToLine, scanHtmlTags } from "@/core/dialects/diagnostics";
 import type {
   IrBlock,
+  IrDefinitionItem,
   IrDocument,
   IrFootnoteDef,
   IrHtmlTagInfo,
@@ -41,11 +42,9 @@ export interface MarkdownParseOptions {
   parseRedditSyntax?: boolean;
   parseDetailsHtml?: boolean;
   parseFrontmatter?: boolean;
-  /** Ready for upcoming Obsidian dialect. */
   parseObsidianSyntax?: boolean;
-  /** Ready for upcoming Discord dialect. */
   parseDiscordSyntax?: boolean;
-  /** Ready for upcoming Pandoc / Obsidian math. */
+  parsePandocSyntax?: boolean;
   parseMath?: boolean;
 }
 
@@ -57,6 +56,14 @@ const OBSIDIAN_CALLOUT_RE =
 
 const REDDIT_INLINE_RE =
   /(>!([^!\n]+?)!<)|(\^\(([^)\n]+)\))|(\^([^\s^()]+))|((?:^|[\s(])\/?([ru]\/[A-Za-z0-9_-]{2,21}))/g;
+const OBSIDIAN_INLINE_RE =
+  /(!\[\[([^\]|]+?)(?:\|([^\]]+?))?\]\])|(\[\[([^\]|]+?)(?:\|([^\]]+?))?\]\])|(==([^=\n]+?)==)/g;
+const DISCORD_SPOILER_RE = /\|\|([^|\n]+?)\|\|/g;
+const PANDOC_INLINE_RE =
+  /(\[((?:-?@[A-Za-z0-9_][A-Za-z0-9_:.#$%&\-+?<>~/]*)(?:[^[\]]*))\])|(\^([^\s^\n]+?)\^)|((?<!~)~([^\s~\n]+?)~(?!~))/g;
+const INLINE_MATH_RE = /(?<!\$)\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\$)/g;
+const DISPLAY_MATH_PARAGRAPH_RE = /^\$\$([\s\S]+?)\$\$$/;
+const PANDOC_DEF_LINE_RE = /^:[ \t]+/;
 
 const INLINE_HTML_OPEN_RE = /^<(sup|sub|u|s|del|mark)(?:\s[^>]*)?>$/i;
 const INLINE_HTML_CLOSE_RE = /^<\/(sup|sub|u|s|del|mark)\s*>$/i;
@@ -68,6 +75,9 @@ const SUMMARY_RE = /<summary(?:\s[^>]*)?>([\s\S]*?)<\/summary>/i;
 
 const commonMarkParser = unified().use(remarkParse);
 const gfmParser = unified().use(remarkParse).use(remarkGfm);
+const pandocGfmParser = unified()
+  .use(remarkParse)
+  .use(remarkGfm, { singleTilde: false });
 
 /**
  * Parses a Markdown source string into the canonical `IrDocument` using `remark-parse`
@@ -93,7 +103,11 @@ export function parseMarkdownToIr(
     }
   }
 
-  const parser = opts.gfm ? gfmParser : commonMarkParser;
+  const parser = opts.gfm
+    ? opts.parsePandocSyntax
+      ? pandocGfmParser
+      : gfmParser
+    : commonMarkParser;
   const mdTree = parser.parse(working) as MdastRoot;
   const footnotes: IrFootnoteDef[] = [];
 
@@ -232,6 +246,22 @@ function convertBlocks(
       }
     }
 
+    // Handle Pandoc definition lists (loose `Term\n\n:   Desc` or tight `Term\n:   Desc`).
+    if (opts.parsePandocSyntax && node.type === "paragraph") {
+      const defResult = tryParsePandocDefinitionList(
+        nodes,
+        i,
+        workingSource,
+        lineOffset,
+        opts
+      );
+      if (defResult) {
+        blocks.push(defResult.block);
+        i = defResult.lastIdx;
+        continue;
+      }
+    }
+
     const converted = convertBlock(node, workingSource, lineOffset, opts, footnotes);
     if (converted) {
       blocks.push(converted);
@@ -256,13 +286,25 @@ function convertBlock(
       return {
         type: "heading",
         depth: h.depth,
-        children: convertInlines(h.children, line, lineOffset, opts),
+        children: convertInlines(h.children, line, workingSource, lineOffset, opts),
         line,
       };
     }
 
     case "paragraph": {
       const p = node as Paragraph;
+      // Display math block (`$$...$$`) for Obsidian / Pandoc.
+      if (opts.parseMath && p.children.length === 1 && p.children[0].type === "text") {
+        const trimmed = p.children[0].value.trim();
+        const mathMatch = trimmed.match(DISPLAY_MATH_PARAGRAPH_RE);
+        if (mathMatch) {
+          return {
+            type: "mathBlock",
+            value: mathMatch[1].trim(),
+            line,
+          };
+        }
+      }
       // Check Discord subtext (`-# ...`) when enabled.
       if (opts.parseDiscordSyntax && p.children.length > 0 && p.children[0].type === "text") {
         const firstVal = p.children[0].value;
@@ -273,14 +315,14 @@ function convertBlock(
           ];
           return {
             type: "subtext",
-            children: convertInlines(stripped, line, lineOffset, opts),
+            children: convertInlines(stripped, line, workingSource, lineOffset, opts),
             line,
           };
         }
       }
       return {
         type: "paragraph",
-        children: convertInlines(p.children, line, lineOffset, opts),
+        children: convertInlines(p.children, line, workingSource, lineOffset, opts),
         line,
       };
     }
@@ -354,7 +396,13 @@ function convertBlock(
             children: [
               {
                 type: "paragraph",
-                children: convertInlines(cell.children, cellLine, lineOffset, opts),
+                children: convertInlines(
+                  cell.children,
+                  cellLine,
+                  workingSource,
+                  lineOffset,
+                  opts
+                ),
                 line: cellLine,
               },
             ],
@@ -529,6 +577,7 @@ function extractDetailsHeader(html: string): {
 function convertInlines(
   nodes: PhrasingContent[],
   fallbackLine: number,
+  workingSource: string,
   lineOffset: number,
   opts: MarkdownParseOptions,
   insideLink = false
@@ -557,6 +606,7 @@ function convertInlines(
           const inner = convertInlines(
             nodes.slice(i + 1, closeIdx),
             line,
+            workingSource,
             lineOffset,
             opts,
             insideLink
@@ -594,11 +644,7 @@ function convertInlines(
     switch (node.type) {
       case "text": {
         const textNode = node as Text;
-        if (opts.parseRedditSyntax && !insideLink) {
-          result.push(...splitRedditInlineText(textNode.value, line));
-        } else {
-          result.push({ type: "text", value: textNode.value, line });
-        }
+        result.push(...splitDialectInlineText(textNode.value, line, opts, insideLink));
         break;
       }
 
@@ -606,7 +652,14 @@ function convertInlines(
         const em = node as Emphasis;
         result.push({
           type: "emphasis",
-          children: convertInlines(em.children, line, lineOffset, opts, insideLink),
+          children: convertInlines(
+            em.children,
+            line,
+            workingSource,
+            lineOffset,
+            opts,
+            insideLink
+          ),
           line,
         });
         break;
@@ -614,11 +667,32 @@ function convertInlines(
 
       case "strong": {
         const strong = node as Strong;
-        result.push({
-          type: "strong",
-          children: convertInlines(strong.children, line, lineOffset, opts, insideLink),
+        const startOffset = strong.position?.start.offset;
+        const isDunder =
+          opts.parseDiscordSyntax &&
+          typeof startOffset === "number" &&
+          workingSource.slice(startOffset, startOffset + 2) === "__";
+        const children = convertInlines(
+          strong.children,
           line,
-        });
+          workingSource,
+          lineOffset,
+          opts,
+          insideLink
+        );
+        if (isDunder) {
+          result.push({
+            type: "underline",
+            children,
+            line,
+          });
+        } else {
+          result.push({
+            type: "strong",
+            children,
+            line,
+          });
+        }
         break;
       }
 
@@ -627,7 +701,14 @@ function convertInlines(
         result.push({
           type: "strikethrough",
           sourceTag: "tilde",
-          children: convertInlines(del.children, line, lineOffset, opts, insideLink),
+          children: convertInlines(
+            del.children,
+            line,
+            workingSource,
+            lineOffset,
+            opts,
+            insideLink
+          ),
           line,
         });
         break;
@@ -650,7 +731,14 @@ function convertInlines(
           kind: "standard",
           url: link.url,
           title: link.title ?? undefined,
-          children: convertInlines(link.children, line, lineOffset, opts, true),
+          children: convertInlines(
+            link.children,
+            line,
+            workingSource,
+            lineOffset,
+            opts,
+            true
+          ),
           line,
         });
         break;
@@ -711,6 +799,384 @@ function findMatchingInlineClose(
     }
   }
   return -1;
+}
+
+function tryParsePandocDefinitionList(
+  nodes: RootContent[],
+  startIdx: number,
+  workingSource: string,
+  lineOffset: number,
+  opts: MarkdownParseOptions
+): { block: IrBlock; lastIdx: number } | null {
+  const firstNode = nodes[startIdx];
+  if (!firstNode || firstNode.type !== "paragraph") return null;
+
+  const firstRaw = sliceNodeSource(workingSource, firstNode);
+  const firstLine = (firstNode.position?.start.line ?? 1) + lineOffset;
+
+  // Case A: Tight definition list inside a single paragraph (`Term\n:   Description`).
+  if (/\r?\n:[ \t]+/.test(firstRaw)) {
+    const items = parseTightDefinitionLines(firstRaw, firstLine, opts);
+    if (items.length > 0) {
+      return {
+        block: { type: "definitionList", items, line: firstLine },
+        lastIdx: startIdx,
+      };
+    }
+  }
+
+  // Case B: Loose definition list (`Term` paragraph followed by `:   Desc` paragraph).
+  const nextNode = nodes[startIdx + 1];
+  if (!nextNode || nextNode.type !== "paragraph") return null;
+  const nextRaw = sliceNodeSource(workingSource, nextNode);
+  if (!PANDOC_DEF_LINE_RE.test(nextRaw)) return null;
+
+  const items: IrDefinitionItem[] = [];
+  let idx = startIdx;
+
+  while (idx < nodes.length - 1) {
+    const termNode = nodes[idx];
+    const descNode = nodes[idx + 1];
+    if (termNode.type !== "paragraph" || descNode.type !== "paragraph") break;
+    const descRaw = sliceNodeSource(workingSource, descNode);
+    if (!PANDOC_DEF_LINE_RE.test(descRaw)) break;
+
+    const termLine = (termNode.position?.start.line ?? 1) + lineOffset;
+    const descLine = (descNode.position?.start.line ?? 1) + lineOffset;
+    const termInlines = convertInlines(
+      (termNode as Paragraph).children,
+      termLine,
+      workingSource,
+      lineOffset,
+      opts
+    );
+
+    const descriptions: IrBlock[] = [];
+    let scan = idx + 1;
+    while (scan < nodes.length && nodes[scan].type === "paragraph") {
+      const raw = sliceNodeSource(workingSource, nodes[scan]);
+      if (!PANDOC_DEF_LINE_RE.test(raw)) break;
+      const cleaned = raw.replace(PANDOC_DEF_LINE_RE, "").trim();
+      const subDoc = parseMarkdownToIr(cleaned, {
+        ...opts,
+        parseFrontmatter: false,
+        parsePandocSyntax: false,
+      });
+      const subOffset = (nodes[scan].position?.start.line ?? 1) + lineOffset - 1;
+      descriptions.push(...shiftBlockLines(subDoc.children, subOffset));
+      scan++;
+    }
+
+    items.push({
+      term: termInlines,
+      descriptions,
+      line: descLine,
+    });
+    idx = scan;
+  }
+
+  if (items.length === 0) return null;
+  return {
+    block: { type: "definitionList", items, line: firstLine },
+    lastIdx: idx - 1,
+  };
+}
+
+function parseTightDefinitionLines(
+  raw: string,
+  baseLine: number,
+  opts: MarkdownParseOptions
+): IrDefinitionItem[] {
+  const lines = raw.split(/\r?\n/);
+  const items: IrDefinitionItem[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const termLineText = lines[i].trim();
+    if (!termLineText || PANDOC_DEF_LINE_RE.test(termLineText)) {
+      i++;
+      continue;
+    }
+    if (i + 1 >= lines.length || !PANDOC_DEF_LINE_RE.test(lines[i + 1])) {
+      return [];
+    }
+    const itemLine = baseLine + i;
+    const termDoc = parseMarkdownToIr(termLineText, {
+      ...opts,
+      parseFrontmatter: false,
+      parsePandocSyntax: false,
+    });
+    const term =
+      termDoc.children[0]?.type === "paragraph"
+        ? shiftInlineLines(termDoc.children[0].children, itemLine - 1)
+        : [{ type: "text" as const, value: termLineText, line: itemLine }];
+
+    const descriptions: IrBlock[] = [];
+    i++;
+    while (i < lines.length && PANDOC_DEF_LINE_RE.test(lines[i])) {
+      const descText = lines[i].replace(PANDOC_DEF_LINE_RE, "").trim();
+      const descLine = baseLine + i;
+      const descDoc = parseMarkdownToIr(descText, {
+        ...opts,
+        parseFrontmatter: false,
+        parsePandocSyntax: false,
+      });
+      descriptions.push(...shiftBlockLines(descDoc.children, descLine - 1));
+      i++;
+    }
+
+    items.push({ term, descriptions, line: itemLine });
+  }
+
+  return items;
+}
+
+function sliceNodeSource(source: string, node: RootContent): string {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  if (typeof start === "number" && typeof end === "number") {
+    return source.slice(start, end);
+  }
+  return "";
+}
+
+function splitDialectInlineText(
+  text: string,
+  baseLine: number,
+  opts: MarkdownParseOptions,
+  insideLink: boolean
+): IrInline[] {
+  let nodes: IrInline[] = [{ type: "text", value: text, line: baseLine }];
+
+  if (opts.parseMath) {
+    nodes = mapTextNodes(nodes, (t, l) => splitInlineMathText(t, l));
+  }
+  if (opts.parseRedditSyntax && !insideLink) {
+    nodes = mapTextNodes(nodes, (t, l) => splitRedditInlineText(t, l));
+  }
+  if (opts.parseObsidianSyntax && !insideLink) {
+    nodes = mapTextNodes(nodes, (t, l) => splitObsidianInlineText(t, l));
+  }
+  if (opts.parseDiscordSyntax) {
+    nodes = mapTextNodes(nodes, (t, l) => splitDiscordInlineText(t, l));
+  }
+  if (opts.parsePandocSyntax) {
+    nodes = mapTextNodes(nodes, (t, l) => splitPandocInlineText(t, l));
+  }
+
+  return nodes;
+}
+
+function mapTextNodes(
+  nodes: IrInline[],
+  fn: (value: string, line: number) => IrInline[]
+): IrInline[] {
+  const out: IrInline[] = [];
+  for (const n of nodes) {
+    if (n.type === "text") {
+      out.push(...fn(n.value, n.line));
+    } else {
+      out.push(n);
+    }
+  }
+  return out;
+}
+
+function splitInlineMathText(text: string, baseLine: number): IrInline[] {
+  INLINE_MATH_RE.lastIndex = 0;
+  let match = INLINE_MATH_RE.exec(text);
+  if (!match) return [{ type: "text", value: text, line: baseLine }];
+
+  const out: IrInline[] = [];
+  let cursor = 0;
+  while (match !== null) {
+    const start = match.index;
+    const tokenLine = baseLine + offsetToLine(text, start) - 1;
+    if (start > cursor) {
+      out.push({
+        type: "text",
+        value: text.slice(cursor, start),
+        line: baseLine + offsetToLine(text, cursor) - 1,
+      });
+    }
+    out.push({ type: "mathInline", value: match[1], line: tokenLine });
+    cursor = start + match[0].length;
+    match = INLINE_MATH_RE.exec(text);
+  }
+  if (cursor < text.length) {
+    out.push({
+      type: "text",
+      value: text.slice(cursor),
+      line: baseLine + offsetToLine(text, cursor) - 1,
+    });
+  }
+  return out;
+}
+
+function splitObsidianInlineText(text: string, baseLine: number): IrInline[] {
+  OBSIDIAN_INLINE_RE.lastIndex = 0;
+  let match = OBSIDIAN_INLINE_RE.exec(text);
+  if (!match) return [{ type: "text", value: text, line: baseLine }];
+
+  const out: IrInline[] = [];
+  let cursor = 0;
+  while (match !== null) {
+    const start = match.index;
+    const tokenLine = baseLine + offsetToLine(text, start) - 1;
+    if (start > cursor) {
+      out.push({
+        type: "text",
+        value: text.slice(cursor, start),
+        line: baseLine + offsetToLine(text, cursor) - 1,
+      });
+    }
+
+    if (match[1]) {
+      // ![[target|alias]]
+      const target = match[2].trim();
+      const alias = match[3]?.trim() || undefined;
+      out.push({ type: "embed", target, alias, line: tokenLine });
+    } else if (match[4]) {
+      // [[target|alias]]
+      const target = match[5].trim();
+      const label = match[6]?.trim() || target;
+      out.push({
+        type: "link",
+        kind: "wikilink",
+        target,
+        url: wikilinkTargetToUrl(target),
+        children: [{ type: "text", value: label, line: tokenLine }],
+        line: tokenLine,
+      });
+    } else if (match[7]) {
+      // ==highlight==
+      out.push({
+        type: "highlight",
+        children: [{ type: "text", value: match[8], line: tokenLine }],
+        line: tokenLine,
+      });
+    }
+
+    cursor = start + match[0].length;
+    match = OBSIDIAN_INLINE_RE.exec(text);
+  }
+  if (cursor < text.length) {
+    out.push({
+      type: "text",
+      value: text.slice(cursor),
+      line: baseLine + offsetToLine(text, cursor) - 1,
+    });
+  }
+  return out;
+}
+
+function wikilinkTargetToUrl(target: string): string {
+  const [page, heading] = target.split("#");
+  const slug = page.trim().replace(/\s+/g, "-");
+  const base = slug
+    ? /\.[a-z0-9]{1,6}$/i.test(slug)
+      ? slug
+      : `${slug}.md`
+    : "";
+  if (heading) {
+    const anchor = heading
+      .trim()
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, "")
+      .replace(/\s+/g, "-");
+    return `${base}#${anchor}`;
+  }
+  return base || target;
+}
+
+function splitDiscordInlineText(text: string, baseLine: number): IrInline[] {
+  DISCORD_SPOILER_RE.lastIndex = 0;
+  let match = DISCORD_SPOILER_RE.exec(text);
+  if (!match) return [{ type: "text", value: text, line: baseLine }];
+
+  const out: IrInline[] = [];
+  let cursor = 0;
+  while (match !== null) {
+    const start = match.index;
+    const tokenLine = baseLine + offsetToLine(text, start) - 1;
+    if (start > cursor) {
+      out.push({
+        type: "text",
+        value: text.slice(cursor, start),
+        line: baseLine + offsetToLine(text, cursor) - 1,
+      });
+    }
+    out.push({
+      type: "spoiler",
+      children: [{ type: "text", value: match[1], line: tokenLine }],
+      line: tokenLine,
+    });
+    cursor = start + match[0].length;
+    match = DISCORD_SPOILER_RE.exec(text);
+  }
+  if (cursor < text.length) {
+    out.push({
+      type: "text",
+      value: text.slice(cursor),
+      line: baseLine + offsetToLine(text, cursor) - 1,
+    });
+  }
+  return out;
+}
+
+function splitPandocInlineText(text: string, baseLine: number): IrInline[] {
+  PANDOC_INLINE_RE.lastIndex = 0;
+  let match = PANDOC_INLINE_RE.exec(text);
+  if (!match) return [{ type: "text", value: text, line: baseLine }];
+
+  const out: IrInline[] = [];
+  let cursor = 0;
+  while (match !== null) {
+    const start = match.index;
+    const tokenLine = baseLine + offsetToLine(text, start) - 1;
+    if (start > cursor) {
+      out.push({
+        type: "text",
+        value: text.slice(cursor, start),
+        line: baseLine + offsetToLine(text, cursor) - 1,
+      });
+    }
+
+    if (match[1]) {
+      // [@smith2020; @jones2021]
+      const raw = match[1];
+      const keys = Array.from(
+        raw.matchAll(/@([A-Za-z0-9_][A-Za-z0-9_:.#$%&\-+?<>~/]*)/g),
+        (m) => m[1]
+      );
+      out.push({ type: "citation", keys, raw, line: tokenLine });
+    } else if (match[3]) {
+      // ^sup^
+      out.push({
+        type: "superscript",
+        children: [{ type: "text", value: match[4], line: tokenLine }],
+        line: tokenLine,
+      });
+    } else if (match[5]) {
+      // ~sub~
+      out.push({
+        type: "subscript",
+        children: [{ type: "text", value: match[6], line: tokenLine }],
+        line: tokenLine,
+      });
+    }
+
+    cursor = start + match[0].length;
+    match = PANDOC_INLINE_RE.exec(text);
+  }
+  if (cursor < text.length) {
+    out.push({
+      type: "text",
+      value: text.slice(cursor),
+      line: baseLine + offsetToLine(text, cursor) - 1,
+    });
+  }
+  return out;
 }
 
 function splitRedditInlineText(text: string, baseLine: number): IrInline[] {

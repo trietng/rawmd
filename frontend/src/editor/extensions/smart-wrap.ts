@@ -187,6 +187,12 @@ export function createFormatKeymap(dialect: DialectId): Extension {
           if (dialect === "reddit") {
             return toggleInlineWrap(view, ">!", "!<");
           }
+          if (dialect === "discord") {
+            return toggleInlineWrap(view, "||", "||");
+          }
+          if (dialect === "obsidian") {
+            return toggleInlineWrap(view, "> [!info]- Spoiler\n> ", "");
+          }
           if (dialect === "github") {
             return toggleInlineWrap(
               view,

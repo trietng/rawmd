@@ -312,7 +312,8 @@
   background-color: rgba(239, 68, 68, 0.08);
 }
 
-.content :global(.reddit-spoiler) {
+.content :global(.reddit-spoiler),
+.content :global(.discord-spoiler) {
   display: inline;
   padding: 0 4px;
   border-radius: 3px;
@@ -323,8 +324,77 @@
   transition: background-color 140ms ease, color 140ms ease;
 }
 
-.content :global(.reddit-spoiler[data-revealed="true"]) {
+.content :global(.reddit-spoiler[data-revealed="true"]),
+.content :global(.discord-spoiler[data-revealed="true"]) {
   background-color: rgba(128, 128, 128, 0.2);
   color: inherit;
   user-select: text;
+}
+
+.content[data-dialect="discord"] {
+  padding: 18px 20px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+}
+
+.content :global(.discord-subtext) {
+  font-size: 0.8em;
+  color: var(--text-muted);
+  margin: 0.4em 0;
+}
+
+.content :global(mark) {
+  padding: 0 3px;
+  border-radius: 3px;
+  background-color: rgba(250, 204, 21, 0.32);
+  color: inherit;
+}
+
+.content :global(.obsidian-wikilink) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+
+.content :global(.obsidian-embed) {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px dashed var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.9em;
+}
+
+.content :global(.math-inline) {
+  font-style: italic;
+}
+
+.content :global(.math-block) {
+  text-align: center;
+  padding: 14px 16px;
+}
+
+.content :global(.pandoc-citation) {
+  padding: 0 4px;
+  border-radius: 3px;
+  background-color: rgba(59, 130, 246, 0.14);
+  color: var(--accent);
+  font-size: 0.92em;
+}
+
+.content :global(dl) {
+  margin: 1em 0;
+}
+
+.content :global(dt) {
+  font-weight: 700;
+  margin-top: 0.7em;
+}
+
+.content :global(dd) {
+  margin: 0.2em 0 0.5em 1.5em;
+  color: var(--text-secondary);
 }

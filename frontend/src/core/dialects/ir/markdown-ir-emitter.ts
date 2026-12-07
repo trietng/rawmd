@@ -90,7 +90,17 @@ function emitBlock(
     case "heading": {
       warnSourceStyle(block.sourceStyle, block.line, cap, ctx);
       const inner = emitInlines(block.children, cap, ctx).trim();
-      return `${"#".repeat(block.depth)} ${inner}`;
+      let depth: number = block.depth;
+      if (cap.maxHeadingDepth && depth > cap.maxHeadingDepth) {
+        ctx.warnings.add({
+          severity: "warning",
+          line: block.line,
+          feature: `Heading H${block.depth}`,
+          message: `${formatTargetName(ctx.to)} only supports headings up to H${cap.maxHeadingDepth}; clamped to H${cap.maxHeadingDepth}.`,
+        });
+        depth = cap.maxHeadingDepth;
+      }
+      return `${"#".repeat(depth)} ${inner}`;
     }
 
     case "paragraph": {
@@ -803,6 +813,12 @@ function formatTargetName(to: EmitContext["to"]): string {
       return "GitHub Markdown";
     case "reddit":
       return "Reddit Markdown";
+    case "obsidian":
+      return "Obsidian Markdown";
+    case "discord":
+      return "Discord Markdown";
+    case "pandoc":
+      return "Pandoc Markdown";
     case "royalroad":
       return "Royal Road HTML";
   }

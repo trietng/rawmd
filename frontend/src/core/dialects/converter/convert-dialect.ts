@@ -107,6 +107,12 @@ function blocksNeedRewrite(
   for (const block of blocks) {
     switch (block.type) {
       case "heading":
+        if (toCap.maxHeadingDepth && block.depth > toCap.maxHeadingDepth) {
+          return true;
+        }
+        if (inlinesNeedRewrite(block.children, fromCap, toCap)) return true;
+        break;
+
       case "paragraph":
         if (inlinesNeedRewrite(block.children, fromCap, toCap)) return true;
         break;

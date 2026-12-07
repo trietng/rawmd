@@ -1,4 +1,11 @@
-export type DialectId = "commonmark" | "github" | "reddit" | "royalroad";
+export type DialectId =
+  | "commonmark"
+  | "github"
+  | "reddit"
+  | "obsidian"
+  | "discord"
+  | "pandoc"
+  | "royalroad";
 
 export interface DialectMeta {
   id: DialectId;
@@ -34,6 +41,33 @@ export const DIALECT_META: Record<DialectId, DialectMeta> = {
     isHtml: false,
     description: "Reddit Snoomark with spoilers, superscripts, and character limits",
   },
+  obsidian: {
+    id: "obsidian",
+    label: "Obsidian Markdown",
+    shortLabel: "Obsidian",
+    defaultExtension: ".obsidian.md",
+    isHtml: false,
+    description:
+      "Obsidian Flavored Markdown with [[wikilinks]], ![[embeds]], ==highlights==, callouts, and math",
+  },
+  discord: {
+    id: "discord",
+    label: "Discord Markdown",
+    shortLabel: "Discord",
+    defaultExtension: ".discord.md",
+    isHtml: false,
+    description:
+      "Discord message Markdown with ||spoilers||, __underline__, -# subtext, and 2k/4k limits",
+  },
+  pandoc: {
+    id: "pandoc",
+    label: "Pandoc Markdown",
+    shortLabel: "Pandoc",
+    defaultExtension: ".pandoc.md",
+    isHtml: false,
+    description:
+      "Academic Pandoc Markdown with ^sup^, ~sub~, $math$, definition lists, footnotes, and [@citations]",
+  },
   royalroad: {
     id: "royalroad",
     label: "Royal Road HTML",
@@ -48,15 +82,22 @@ export const DIALECT_LIST: DialectMeta[] = [
   DIALECT_META.commonmark,
   DIALECT_META.github,
   DIALECT_META.reddit,
+  DIALECT_META.obsidian,
+  DIALECT_META.discord,
+  DIALECT_META.pandoc,
   DIALECT_META.royalroad,
 ];
 
-const DIALECT_HINT_RE = /<!--\s*rawmd:dialect\s*=\s*(commonmark|github|reddit|royalroad)\s*-->/i;
+const DIALECT_HINT_RE =
+  /<!--\s*rawmd:dialect\s*=\s*(commonmark|github|reddit|obsidian|discord|pandoc|royalroad)\s*-->/i;
 
 /**
  * Infers the dialect from a filename or path:
  * - .gfm.md -> github
  * - .reddit.md -> reddit
+ * - .obsidian.md -> obsidian
+ * - .discord.md -> discord
+ * - .pandoc.md -> pandoc
  * - .md -> commonmark
  * - .html / .htm (including .rr.html) -> royalroad
  */
@@ -70,6 +111,15 @@ export function inferDialectFromPath(filePath: string): DialectId {
   }
   if (lower.endsWith(".reddit.md")) {
     return "reddit";
+  }
+  if (lower.endsWith(".obsidian.md")) {
+    return "obsidian";
+  }
+  if (lower.endsWith(".discord.md")) {
+    return "discord";
+  }
+  if (lower.endsWith(".pandoc.md")) {
+    return "pandoc";
   }
   return "commonmark";
 }

@@ -45,7 +45,7 @@ interface ConverterModalProps {
 
 function suggestConvertedFileName(fileName: string, targetDialect: DialectId): string {
   const base = fileName
-    .replace(/\.(gfm|reddit|rr)\.(md|html?)$/i, "")
+    .replace(/\.(gfm|reddit|obsidian|discord|pandoc|rr)\.(md|html?)$/i, "")
     .replace(/\.(md|html?|txt)$/i, "");
   return `${base || "converted"}${DIALECT_META[targetDialect].defaultExtension}`;
 }

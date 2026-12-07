@@ -169,7 +169,7 @@ export const PreviewPane = forwardRef<PreviewPaneHandle, PreviewPaneProps>(
 
     const handleContentClick = (e: React.MouseEvent<HTMLDivElement>) => {
       const target = e.target as HTMLElement | null;
-      const spoiler = target?.closest(".reddit-spoiler") as HTMLElement | null;
+      const spoiler = target?.closest(".reddit-spoiler, .discord-spoiler") as HTMLElement | null;
       if (spoiler) {
         const revealed = spoiler.getAttribute("data-revealed") === "true";
         spoiler.setAttribute("data-revealed", revealed ? "false" : "true");

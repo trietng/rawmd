@@ -8,9 +8,23 @@ import {
   type RelativeImageRef,
 } from "./diagnostics";
 import {
+  DISCORD_MESSAGE_LIMIT,
+  DISCORD_NITRO_LIMIT,
+  lintDiscordMarkdown,
+  renderDiscordPreview,
+} from "./discord/discord-dialect";
+import {
   lintGithubMarkdown,
   renderGithubPreview,
 } from "./github/github-dialect";
+import {
+  lintObsidianMarkdown,
+  renderObsidianPreview,
+} from "./obsidian/obsidian-dialect";
+import {
+  lintPandocMarkdown,
+  renderPandocPreview,
+} from "./pandoc/pandoc-dialect";
 import {
   lintRedditMarkdown,
   normalizeForOldReddit,
@@ -41,6 +55,12 @@ export async function renderDialectPreview(
       return renderGithubPreview(source);
     case "reddit":
       return renderRedditPreview(source);
+    case "obsidian":
+      return renderObsidianPreview(source);
+    case "discord":
+      return renderDiscordPreview(source);
+    case "pandoc":
+      return renderPandocPreview(source);
     case "royalroad":
       return renderRoyalRoadPreview(source);
   }
@@ -57,6 +77,12 @@ export function lintDialectSource(
       return lintGithubMarkdown(source);
     case "reddit":
       return lintRedditMarkdown(source);
+    case "obsidian":
+      return lintObsidianMarkdown(source);
+    case "discord":
+      return lintDiscordMarkdown(source);
+    case "pandoc":
+      return lintPandocMarkdown(source);
     case "royalroad":
       return lintRoyalRoadHtml(source);
   }
@@ -117,6 +143,30 @@ export async function buildClipboardPayload(
       plainText: source,
       relativeImages,
       exportWarning: warning,
+    };
+  }
+
+  if (dialect === "discord") {
+    const warnings: string[] = [];
+    if (source.length > DISCORD_NITRO_LIMIT) {
+      warnings.push(
+        `Exceeds Discord's 4,000-char Nitro limit (${source.length.toLocaleString()} chars).`
+      );
+    } else if (source.length > DISCORD_MESSAGE_LIMIT) {
+      warnings.push(
+        `Exceeds Discord's 2,000-char standard message limit (${source.length.toLocaleString()} chars).`
+      );
+    }
+    if (relativeImages.length > 0) {
+      warnings.push(
+        `${relativeImages.length} relative image path(s) detected. Discord does not render ![alt](url) images inline.`
+      );
+    }
+    return {
+      label: "Discord Markdown",
+      plainText: source,
+      relativeImages,
+      exportWarning: warnings.length > 0 ? warnings.join(" ") : undefined,
     };
   }
 

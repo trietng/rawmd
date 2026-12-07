@@ -315,6 +315,8 @@ export interface DialectCapabilities {
   inlineImages: boolean;
   inlineStyles: boolean;
   redditHandles: boolean;
+  /** Maximum natively supported heading depth (e.g. 3 for Discord H1-H3, default 6). */
+  maxHeadingDepth?: 3 | 6;
   rawHtml: "all" | "github-safe" | "royalroad-allowlist" | "none";
 }
 

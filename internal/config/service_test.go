@@ -119,6 +119,17 @@ func TestWriteExportDefaultAndCustomDir(t *testing.T) {
 		t.Fatalf("expected compound (1) suffix, got %q", savedCompoundDup)
 	}
 
+	if _, err := svc.WriteExport(customDir, "vault.obsidian.md", payload); err != nil {
+		t.Fatalf("WriteExport obsidian 1 failed: %v", err)
+	}
+	savedObsDup, err := svc.WriteExport(customDir, "vault.obsidian.md", payload)
+	if err != nil {
+		t.Fatalf("WriteExport obsidian duplicate failed: %v", err)
+	}
+	if savedObsDup != filepath.Join(customDir, "vault (1).obsidian.md") {
+		t.Fatalf("expected obsidian compound (1) suffix, got %q", savedObsDup)
+	}
+
 	// Reject empty / invalid filename.
 	if _, err := svc.WriteExport("", "..", payload); err == nil {
 		t.Fatalf("expected error on invalid filename")
