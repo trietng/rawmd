@@ -83,6 +83,7 @@ import {
   type EditorSettings,
 } from "@/editor/types";
 import { isDesktopRuntime, modKeyLabel } from "@/platform/runtime";
+import { AppIcon } from "@/ui/common/app-icon";
 import { AppTooltip } from "@/ui/common/app-tooltip";
 import { FileExplorer } from "@/ui/explorer/file-explorer";
 import type { ConflictState } from "@/ui/modals/conflict-modal";
@@ -1818,7 +1819,7 @@ export function Workbench() {
               />
             ) : (
               <div className={styles.emptyWorkspace}>
-                <div className={styles.emptyLogo}>&lt;/&gt;</div>
+                <AppIcon size={48} className={styles.emptyLogo} />
                 <h2 className={styles.emptyTitle}>No open documents</h2>
                 <p className={styles.emptySubtitle}>
                   Create a new tab or pick a file from Directories to start writing.

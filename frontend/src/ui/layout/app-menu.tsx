@@ -11,6 +11,7 @@ import {
 import { DIALECT_LIST, type DialectId } from "@/core/dialects/types";
 import type { EditorSettings } from "@/editor/types";
 import { modKeyLabel } from "@/platform/runtime";
+import { AppIcon } from "@/ui/common/app-icon";
 import type { SettingsSectionId } from "@/ui/modals/settings-modal";
 import styles from "./app-menu.module.css";
 
@@ -72,7 +73,7 @@ export function AppMenu({
   return (
     <Menu.Root>
       <Menu.Trigger className={styles.trigger} aria-label="Application menu">
-        <span className={styles.brandMark}>&lt;/&gt;</span>
+        <AppIcon size={18} className={styles.brandIcon} />
         <span className={styles.brandName}>rawmd</span>
         <ChevronDown size={12} className={styles.triggerChevron} />
       </Menu.Trigger>

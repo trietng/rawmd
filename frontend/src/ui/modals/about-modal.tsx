@@ -3,6 +3,7 @@ import { Check, Copy, Globe, Monitor, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { PlatformInfo } from "../../../bindings/rawmd/internal/app/models";
 import { isDesktopRuntime } from "@/platform/runtime";
+import { AppIcon } from "@/ui/common/app-icon";
 import { useDraggableDialog } from "@/ui/common/use-draggable-dialog";
 import styles from "./about-modal.module.css";
 
@@ -75,9 +76,7 @@ export function AboutModal({ open, onOpenChange }: AboutModalProps) {
 
           <div className={styles.body}>
             <div className={styles.hero}>
-              <div className={styles.logoBadge} aria-hidden="true">
-                &lt;/&gt;
-              </div>
+              <AppIcon size={44} className={styles.logoIcon} />
               <div className={styles.heroText}>
                 <div className={styles.appNameRow}>
                   <span className={styles.appName}>rawmd</span>

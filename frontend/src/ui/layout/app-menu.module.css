@@ -31,8 +31,9 @@
   background-color: var(--bg-active);
 }
 
-.brandMark {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+.brandIcon {
+  flex-shrink: 0;
+  display: block;
 }
 
 .brandName {

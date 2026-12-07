@@ -83,20 +83,9 @@
   gap: 12px;
 }
 
-.logoBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
+.logoIcon {
   flex-shrink: 0;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
-  background-color: var(--bg-active);
-  color: var(--accent);
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 15px;
-  font-weight: 700;
+  display: block;
 }
 
 .heroText {

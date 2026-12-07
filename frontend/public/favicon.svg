@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="rawmd-bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1b2030" />
+      <stop offset="55%" stop-color="#11141c" />
+      <stop offset="100%" stop-color="#0b0d13" />
+    </linearGradient>
+    <linearGradient id="rawmd-border" x1="48" y1="24" x2="464" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16" />
+      <stop offset="50%" stop-color="#7aa2ff" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#7aa2ff" stop-opacity="0.32" />
+    </linearGradient>
+    <radialGradient id="rawmd-glow" cx="352" cy="256" r="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7aa2ff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#7aa2ff" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="rawmd-caret" x1="352" y1="136" x2="352" y2="376" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9cbaff" />
+      <stop offset="50%" stop-color="#7aa2ff" />
+      <stop offset="100%" stop-color="#5a84f5" />
+    </linearGradient>
+  </defs>
+
+  <!-- Midnight slate squircle tile -->
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#rawmd-bg)" />
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#rawmd-glow)" />
+  <rect x="27" y="27" width="458" height="458" rx="109" stroke="url(#rawmd-border)" stroke-width="6" />
+
+  <!-- Geometric lowercase "r" -->
+  <path
+    d="M134 180 Q134 168 146 168 H176 Q188 168 188 180 V204 C204 178 232 166 266 166 H284 Q296 166 296 178 V208 Q296 220 284 220 H262 C218 220 188 246 188 290 V356 Q188 368 176 368 H146 Q134 368 134 356 Z"
+    fill="#e5e9f2"
+  />
+
+  <!-- Accent editor cursor bar "|" -->
+  <rect x="328" y="136" width="48" height="240" rx="18" fill="url(#rawmd-caret)" />
+</svg>
