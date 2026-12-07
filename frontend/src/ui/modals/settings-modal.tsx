@@ -1,4 +1,3 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { Slider } from "@base-ui/react/slider";
 import { Switch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
@@ -35,7 +34,6 @@ import {
   Sparkles,
   Type,
   Undo2,
-  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -62,8 +60,8 @@ import {
   type EditorThemeId,
 } from "@/editor/types";
 import { isDesktopRuntime, modKeyLabel } from "@/platform/runtime";
+import { AppModal, AppModalClose, modalClasses } from "@/ui/common/app-modal";
 import { AppTooltip } from "@/ui/common/app-tooltip";
-import { useDraggableDialog } from "@/ui/common/use-draggable-dialog";
 import styles from "./settings-modal.module.css";
 
 export type SettingsSectionId =
@@ -265,7 +263,6 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const desktop = isDesktopRuntime();
   const mod = modKeyLabel();
-  const drag = useDraggableDialog(open);
 
   const [activeSection, setActiveSection] =
     useState<SettingsSectionId>(initialSection);
@@ -406,22 +403,59 @@ export function SettingsModal({
   }, [jsonDraft]);
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className={styles.backdrop} />
-        <Dialog.Popup className={styles.popup} {...drag.popupProps}>
-          <div className={styles.header} {...drag.handleProps}>
-            <div className={styles.titleRow}>
-              <SlidersHorizontal size={15} className={styles.titleIcon} />
-              <Dialog.Title className={styles.title}>Settings</Dialog.Title>
-              <span className={styles.dragHint}>Drag header to move</span>
-            </div>
-            <Dialog.Close className={styles.closeButton} aria-label="Close settings">
-              <X size={16} />
-            </Dialog.Close>
+    <AppModal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Settings"
+      icon={<SlidersHorizontal size={15} className={styles.titleIcon} />}
+      headerExtra={<span className={styles.dragHint}>Drag header to move</span>}
+      closeLabel="Close settings"
+      size="lg"
+      backdrop="light"
+      unpaddedBody
+      popupClassName={styles.settingsPopup}
+      footer={
+        <>
+          <div className={modalClasses.footerGroup}>
+            {confirmReset ? (
+              <div className={styles.resetConfirmGroup}>
+                <span className={styles.resetPrompt}>Restore defaults?</span>
+                <button
+                  type="button"
+                  className={modalClasses.dangerButton}
+                  onClick={handleResetAllDefaults}
+                >
+                  Confirm Reset
+                </button>
+                <button
+                  type="button"
+                  className={modalClasses.secondaryButton}
+                  onClick={() => setConfirmReset(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className={modalClasses.secondaryButton}
+                onClick={() => setConfirmReset(true)}
+              >
+                <RotateCcw size={12} />
+                <span>Reset Defaults</span>
+              </button>
+            )}
           </div>
 
-          <Tabs.Root
+          <div className={modalClasses.footerGroup}>
+            <AppModalClose className={modalClasses.primaryButton}>
+              Done
+            </AppModalClose>
+          </div>
+        </>
+      }
+    >
+      <Tabs.Root
             value={activeSection}
             onValueChange={(v) => setActiveSection(v as SettingsSectionId)}
             orientation="vertical"
@@ -1008,45 +1042,6 @@ export function SettingsModal({
               </Tabs.Panel>
             </div>
           </Tabs.Root>
-
-          <div className={styles.footer}>
-            <div className={styles.footerLeft}>
-              {confirmReset ? (
-                <div className={styles.resetConfirmGroup}>
-                  <span className={styles.resetPrompt}>Restore defaults?</span>
-                  <button
-                    type="button"
-                    className={styles.dangerButton}
-                    onClick={handleResetAllDefaults}
-                  >
-                    Confirm Reset
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.secondaryButton}
-                    onClick={() => setConfirmReset(false)}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className={styles.secondaryButton}
-                  onClick={() => setConfirmReset(true)}
-                >
-                  <RotateCcw size={12} />
-                  <span>Reset Defaults</span>
-                </button>
-              )}
-            </div>
-
-            <div className={styles.footerRight}>
-              <Dialog.Close className={styles.primaryButton}>Done</Dialog.Close>
-            </div>
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </AppModal>
   );
 }

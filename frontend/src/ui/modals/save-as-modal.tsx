@@ -1,12 +1,11 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { Field } from "@base-ui/react/field";
 import { Select } from "@base-ui/react/select";
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { stripDialectExtension } from "@/core/dialects/types";
 import { normalizePath } from "@/core/vfs/path-utils";
 import type { MountConfig } from "@/core/vfs/types";
-import { useDraggableDialog } from "@/ui/common/use-draggable-dialog";
+import { AppModal, AppModalClose, modalClasses } from "@/ui/common/app-modal";
 import styles from "./save-as-modal.module.css";
 
 interface SaveAsModalProps {
@@ -33,7 +32,6 @@ export function SaveAsModal({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const drag = useDraggableDialog(open);
 
   useEffect(() => {
     if (!open) return;
@@ -86,103 +84,97 @@ export function SaveAsModal({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className={styles.backdrop} />
-        <Dialog.Popup className={styles.popup} {...drag.popupProps}>
-          <form onSubmit={handleSubmit}>
-            <div className={styles.header} {...drag.handleProps}>
-              <Dialog.Title className={styles.title}>Save File</Dialog.Title>
-              <Dialog.Close className={styles.closeButton} aria-label="Close">
-                <X size={16} />
-              </Dialog.Close>
-            </div>
-
-            <div className={styles.body}>
-              {mounts.length > 1 ? (
-                <div className={styles.field}>
-                  <span className={styles.label}>Directory</span>
-                  <Select.Root
-                    value={activeMount?.id ?? ""}
-                    onValueChange={(val) => {
-                      if (val) setMountId(val);
-                    }}
-                  >
-                    <Select.Trigger className={styles.selectTrigger}>
-                      <Select.Value>
-                        {activeMount?.label ?? "Select directory"}
-                      </Select.Value>
-                      <ChevronDown size={13} />
-                    </Select.Trigger>
-                    <Select.Portal>
-                      <Select.Positioner
-                        alignItemWithTrigger={false}
-                        side="bottom"
-                        align="start"
-                        sideOffset={8}
-                        className={styles.selectPositioner}
-                      >
-                        <Select.Popup className={styles.selectPopup}>
-                          {mounts.map((m) => (
-                            <Select.Item
-                              key={m.id}
-                              value={m.id}
-                              className={styles.selectItem}
-                            >
-                              <span className={styles.selectItemLeft}>
-                                <Select.ItemIndicator>
-                                  <Check size={12} />
-                                </Select.ItemIndicator>
-                                <Select.ItemText>{m.label}</Select.ItemText>
-                              </span>
-                            </Select.Item>
-                          ))}
-                        </Select.Popup>
-                      </Select.Positioner>
-                    </Select.Portal>
-                  </Select.Root>
-                </div>
-              ) : (
-                activeMount && (
-                  <div className={styles.field}>
-                    <span className={styles.label}>Directory</span>
-                    <div className={styles.mountBadge}>{activeMount.label}</div>
-                  </div>
-                )
-              )}
-
-              <Field.Root className={styles.field}>
-                <Field.Label className={styles.label}>File name</Field.Label>
-                <Field.Control
-                  ref={inputRef}
-                  className={styles.input}
-                  value={fileName}
-                  onChange={(e) => setFileName(e.target.value)}
-                  placeholder="chapter-01.md"
-                />
-                <p className={styles.hint}>
-                  Include a subfolder path (e.g. <code>chapters/ch-01.md</code>) to save inside a subdirectory.
-                </p>
-              </Field.Root>
-
-              {error && <div className={styles.errorBox}>{error}</div>}
-            </div>
-
-            <div className={styles.footer}>
-              <Dialog.Close className={styles.secondaryButton}>
-                Cancel
-              </Dialog.Close>
-              <button
-                type="submit"
-                className={styles.primaryButton}
-                disabled={busy}
+    <AppModal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Save File"
+      size="sm"
+      layer="high"
+      onSubmit={handleSubmit}
+      footerAlign="end"
+      footer={
+        <>
+          <AppModalClose className={modalClasses.secondaryButton}>
+            Cancel
+          </AppModalClose>
+          <button
+            type="submit"
+            className={modalClasses.primaryButton}
+            disabled={busy}
+          >
+            {busy ? "Saving…" : "Save"}
+          </button>
+        </>
+      }
+    >
+      {mounts.length > 1 ? (
+        <div className={styles.field}>
+          <span className={styles.label}>Directory</span>
+          <Select.Root
+            value={activeMount?.id ?? ""}
+            onValueChange={(val) => {
+              if (val) setMountId(val);
+            }}
+          >
+            <Select.Trigger className={styles.selectTrigger}>
+              <Select.Value>
+                {activeMount?.label ?? "Select directory"}
+              </Select.Value>
+              <ChevronDown size={13} />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner
+                alignItemWithTrigger={false}
+                side="bottom"
+                align="start"
+                sideOffset={8}
+                className={styles.selectPositioner}
               >
-                {busy ? "Saving…" : "Save"}
-              </button>
-            </div>
-          </form>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+                <Select.Popup className={styles.selectPopup}>
+                  {mounts.map((m) => (
+                    <Select.Item
+                      key={m.id}
+                      value={m.id}
+                      className={styles.selectItem}
+                    >
+                      <span className={styles.selectItemLeft}>
+                        <Select.ItemIndicator>
+                          <Check size={12} />
+                        </Select.ItemIndicator>
+                        <Select.ItemText>{m.label}</Select.ItemText>
+                      </span>
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </div>
+      ) : (
+        activeMount && (
+          <div className={styles.field}>
+            <span className={styles.label}>Directory</span>
+            <div className={styles.mountBadge}>{activeMount.label}</div>
+          </div>
+        )
+      )}
+
+      <Field.Root className={styles.field}>
+        <Field.Label className={styles.label}>File name</Field.Label>
+        <Field.Control
+          ref={inputRef}
+          className={styles.input}
+          value={fileName}
+          onChange={(e) => setFileName(e.target.value)}
+          placeholder="chapter-01.md"
+        />
+        <p className={styles.hint}>
+          Include a subfolder path (e.g. <code>chapters/ch-01.md</code>) to save
+          inside a subdirectory.
+        </p>
+      </Field.Root>
+
+      {error && <div className={modalClasses.errorBox}>{error}</div>}
+    </AppModal>
   );
 }

@@ -1,5 +1,4 @@
 import { Checkbox } from "@base-ui/react/checkbox";
-import { Dialog } from "@base-ui/react/dialog";
 import { Select } from "@base-ui/react/select";
 import { Switch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
@@ -10,15 +9,14 @@ import {
   ChevronDown,
   Copy,
   FilePlus2,
-  X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   convertDialect,
   type ConversionResult,
 } from "@/core/dialects/converter/convert-dialect";
+import { AppModal, modalClasses } from "@/ui/common/app-modal";
 import { AppTooltip } from "@/ui/common/app-tooltip";
-import { useDraggableDialog } from "@/ui/common/use-draggable-dialog";
 import {
   buildClipboardPayload,
   copyPayloadToClipboard,
@@ -74,7 +72,6 @@ export function ConverterModal({
   const [result, setResult] = useState<ConversionResult | null>(null);
   const [conversionError, setConversionError] = useState<string | null>(null);
   const [renderedPreviewHtml, setRenderedPreviewHtml] = useState("");
-  const drag = useDraggableDialog(open);
 
   useEffect(() => {
     if (open) {
@@ -146,23 +143,51 @@ export function ConverterModal({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className={styles.backdrop} />
-        <Dialog.Popup className={styles.popup} {...drag.popupProps}>
-          <div className={styles.header} {...drag.handleProps}>
-            <div className={styles.titleRow}>
-              <Dialog.Title className={styles.title}>
-                Cross-Dialect Converter
-              </Dialog.Title>
-            </div>
-            <Dialog.Close className={styles.closeButton} aria-label="Close">
-              <X size={16} />
-            </Dialog.Close>
-          </div>
+    <AppModal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Cross-Dialect Converter"
+      size="lg"
+      layer="high"
+      footer={
+        <>
+          <AppTooltip
+            side="top"
+            align="start"
+            content="Replaces current editor buffer (undoable with Ctrl/Cmd+Z)"
+          >
+            <button
+              type="button"
+              className={modalClasses.dangerButton}
+              disabled={requiresAck && !acknowledgedLoss}
+              onClick={() => void handleReplace()}
+            >
+              Replace Current File
+            </button>
+          </AppTooltip>
 
-          <div className={styles.body}>
-            <div className={styles.controlsRow}>
+          <div className={modalClasses.footerGroup}>
+            <button
+              type="button"
+              className={modalClasses.secondaryButton}
+              onClick={() => void handleCopyConverted()}
+            >
+              <Copy size={13} />
+              <span>Copy Output</span>
+            </button>
+            <button
+              type="button"
+              className={modalClasses.primaryButton}
+              onClick={() => void handleSaveCopy()}
+            >
+              <FilePlus2 size={13} />
+              <span>Save as {suggestedName}</span>
+            </button>
+          </div>
+        </>
+      }
+    >
+      <div className={styles.controlsRow}>
               <div className={styles.directionGroup}>
                 <span className={styles.fromBadge}>
                   {DIALECT_META[fromDialect].shortLabel}
@@ -317,49 +342,6 @@ export function ConverterModal({
                 </span>
               </label>
             )}
-          </div>
-
-          <div className={styles.footer}>
-            <AppTooltip
-              side="top"
-              align="start"
-              content="Replaces current editor buffer (undoable with Ctrl/Cmd+Z)"
-            >
-              <button
-                type="button"
-                className={styles.dangerButton}
-                disabled={requiresAck && !acknowledgedLoss}
-                onClick={() => void handleReplace()}
-              >
-                Replace Current File
-              </button>
-            </AppTooltip>
-
-            <div className={styles.footerActions}>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                onClick={() => void handleCopyConverted()}
-              >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                  <Copy size={13} />
-                  Copy Output
-                </span>
-              </button>
-              <button
-                type="button"
-                className={styles.primaryButton}
-                onClick={() => void handleSaveCopy()}
-              >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                  <FilePlus2 size={13} />
-                  Save as {suggestedName}
-                </span>
-              </button>
-            </div>
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </AppModal>
   );
 }

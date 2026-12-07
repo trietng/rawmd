@@ -1,6 +1,4 @@
-import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Collapsible } from "@base-ui/react/collapsible";
-import { Dialog } from "@base-ui/react/dialog";
 import { Field } from "@base-ui/react/field";
 import {
   ChevronRight,
@@ -30,8 +28,16 @@ import { dirname, joinPath, normalizePath } from "@/core/vfs/path-utils";
 import { isDefaultMount } from "@/core/vfs/registry";
 import type { DirectoryProvider, FileEntry, MountConfig } from "@/core/vfs/types";
 import { isDesktopRuntime } from "@/platform/runtime";
+import {
+  AppAlertModal,
+  AppAlertModalClose,
+  AppAlertModalDescription,
+  AppModal,
+  AppModalClose,
+  AppModalDescription,
+  modalClasses,
+} from "@/ui/common/app-modal";
 import { AppTooltip } from "@/ui/common/app-tooltip";
-import { useDraggableDialog } from "@/ui/common/use-draggable-dialog";
 import styles from "./file-explorer.module.css";
 
 interface FileExplorerProps {
@@ -103,8 +109,6 @@ export function FileExplorer({
   const [promptAction, setPromptAction] = useState<PromptAction | null>(null);
   const [promptValue, setPromptValue] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
-  const promptDrag = useDraggableDialog(promptAction !== null);
-  const deleteDrag = useDraggableDialog(deleteTarget !== null);
 
   const zipInputRef = useRef<HTMLInputElement | null>(null);
   const zipTargetMountRef = useRef<string | null>(null);
@@ -733,80 +737,72 @@ export function FileExplorer({
       </div>
 
       {/* Create / Rename Dialog */}
-      <Dialog.Root
+      <AppModal
         open={promptAction !== null}
         onOpenChange={(open) => {
           if (!open) setPromptAction(null);
         }}
+        title={promptTitle}
+        size="sm"
+        layer="high"
+        onSubmit={handlePromptSubmit}
+        footerAlign="end"
+        footer={
+          <>
+            <AppModalClose className={modalClasses.secondaryButton}>
+              Cancel
+            </AppModalClose>
+            <button type="submit" className={modalClasses.primaryButton}>
+              Confirm
+            </button>
+          </>
+        }
       >
-        <Dialog.Portal>
-          <Dialog.Backdrop className={styles.dialogBackdrop} />
-          <Dialog.Popup className={styles.dialogPopup} {...promptDrag.popupProps}>
-            <form onSubmit={handlePromptSubmit}>
-              <Dialog.Title
-                className={styles.dialogTitle}
-                {...promptDrag.handleProps}
-              >
-                {promptTitle}
-              </Dialog.Title>
-              <Dialog.Description className={styles.dialogDesc}>
-                {promptDesc}
-              </Dialog.Description>
-              <Field.Root className={styles.dialogField}>
-                <Field.Control
-                  className={styles.dialogInput}
-                  value={promptValue}
-                  onChange={(e) => setPromptValue(e.target.value)}
-                  autoFocus
-                />
-              </Field.Root>
-              <div className={styles.dialogFooter}>
-                <Dialog.Close className={styles.dialogCancel}>Cancel</Dialog.Close>
-                <button type="submit" className={styles.dialogConfirm}>
-                  Confirm
-                </button>
-              </div>
-            </form>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+        <AppModalDescription className={modalClasses.description}>
+          {promptDesc}
+        </AppModalDescription>
+        <Field.Root className={styles.dialogField}>
+          <Field.Control
+            className={styles.dialogInput}
+            value={promptValue}
+            onChange={(e) => setPromptValue(e.target.value)}
+            autoFocus
+          />
+        </Field.Root>
+      </AppModal>
 
       {/* Delete Confirmation AlertDialog */}
-      <AlertDialog.Root
+      <AppAlertModal
         open={deleteTarget !== null}
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null);
         }}
-      >
-        <AlertDialog.Portal>
-          <AlertDialog.Backdrop className={styles.dialogBackdrop} />
-          <AlertDialog.Popup className={styles.dialogPopup} {...deleteDrag.popupProps}>
-            <AlertDialog.Title
-              className={styles.dialogTitle}
-              {...deleteDrag.handleProps}
+        title={`Delete ${
+          deleteTarget?.entry.kind === "directory" ? "Folder" : "File"
+        }?`}
+        size="sm"
+        layer="high"
+        footer={
+          <>
+            <AppAlertModalClose className={modalClasses.secondaryButton}>
+              Cancel
+            </AppAlertModalClose>
+            <button
+              type="button"
+              className={modalClasses.dangerButton}
+              onClick={() => void handleConfirmDelete()}
             >
-              Delete {deleteTarget?.entry.kind === "directory" ? "Folder" : "File"}?
-            </AlertDialog.Title>
-            <AlertDialog.Description className={styles.dialogDesc}>
-              {deleteTarget?.entry.kind === "directory"
-                ? `This will permanently delete "${deleteTarget.entry.name}" and all files inside it.`
-                : `This will permanently delete "${deleteTarget?.entry.name}".`}
-            </AlertDialog.Description>
-            <div className={styles.dialogFooter}>
-              <AlertDialog.Close className={styles.dialogCancel}>
-                Cancel
-              </AlertDialog.Close>
-              <button
-                type="button"
-                className={styles.dialogDanger}
-                onClick={() => void handleConfirmDelete()}
-              >
-                Delete
-              </button>
-            </div>
-          </AlertDialog.Popup>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
+              Delete
+            </button>
+          </>
+        }
+      >
+        <AppAlertModalDescription className={modalClasses.description}>
+          {deleteTarget?.entry.kind === "directory"
+            ? `This will permanently delete "${deleteTarget.entry.name}" and all files inside it.`
+            : `This will permanently delete "${deleteTarget?.entry.name}".`}
+        </AppAlertModalDescription>
+      </AppAlertModal>
     </aside>
   );
 }

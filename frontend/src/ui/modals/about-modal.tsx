@@ -1,10 +1,14 @@
-import { Dialog } from "@base-ui/react/dialog";
-import { Check, Copy, Globe, Monitor, X } from "lucide-react";
+import { Check, Copy, Globe, Monitor } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { PlatformInfo } from "../../../bindings/rawmd/internal/app/models";
 import { isDesktopRuntime } from "@/platform/runtime";
 import { AppIcon } from "@/ui/common/app-icon";
-import { useDraggableDialog } from "@/ui/common/use-draggable-dialog";
+import {
+  AppModal,
+  AppModalClose,
+  AppModalDescription,
+  modalClasses,
+} from "@/ui/common/app-modal";
 import styles from "./about-modal.module.css";
 
 interface AboutModalProps {
@@ -17,7 +21,6 @@ const FALLBACK_VERSION =
 
 export function AboutModal({ open, onOpenChange }: AboutModalProps) {
   const desktop = isDesktopRuntime();
-  const drag = useDraggableDialog(open);
   const [platformInfo, setPlatformInfo] = useState<PlatformInfo | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -63,64 +66,58 @@ export function AboutModal({ open, onOpenChange }: AboutModalProps) {
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className={styles.backdrop} />
-        <Dialog.Popup className={styles.popup} {...drag.popupProps}>
-          <div className={styles.header} {...drag.handleProps}>
-            <Dialog.Title className={styles.title}>About rawmd</Dialog.Title>
-            <Dialog.Close className={styles.closeButton} aria-label="Close">
-              <X size={16} />
-            </Dialog.Close>
+    <AppModal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="About rawmd"
+      size="sm"
+      footer={
+        <>
+          <button
+            type="button"
+            className={modalClasses.secondaryButton}
+            onClick={() => void handleCopyInfo()}
+          >
+            {copied ? <Check size={13} /> : <Copy size={13} />}
+            <span>{copied ? "Copied" : "Copy Info"}</span>
+          </button>
+
+          <AppModalClose className={modalClasses.primaryButton}>
+            Close
+          </AppModalClose>
+        </>
+      }
+    >
+      <div className={styles.hero}>
+        <AppIcon size={44} className={styles.logoIcon} />
+        <div className={styles.heroText}>
+          <div className={styles.appNameRow}>
+            <span className={styles.appName}>rawmd</span>
+            <span className={styles.versionPill}>v{version}</span>
           </div>
+          <AppModalDescription className={styles.tagline}>
+            Code-editor-style Markdown &amp; HTML writing studio.
+          </AppModalDescription>
+        </div>
+      </div>
 
-          <div className={styles.body}>
-            <div className={styles.hero}>
-              <AppIcon size={44} className={styles.logoIcon} />
-              <div className={styles.heroText}>
-                <div className={styles.appNameRow}>
-                  <span className={styles.appName}>rawmd</span>
-                  <span className={styles.versionPill}>v{version}</span>
-                </div>
-                <Dialog.Description className={styles.tagline}>
-                  Code-editor-style Markdown &amp; HTML writing studio.
-                </Dialog.Description>
-              </div>
-            </div>
-
-            <div className={styles.metaCard}>
-              <div className={styles.metaRow}>
-                <span className={styles.metaLabel}>Version</span>
-                <code className={styles.metaValue}>v{version}</code>
-              </div>
-              <div className={styles.metaRow}>
-                <span className={styles.metaLabel}>Runtime</span>
-                <span className={styles.metaRuntime}>
-                  {desktop ? <Monitor size={12} /> : <Globe size={12} />}
-                  <span>{runtimeLabel}</span>
-                </span>
-              </div>
-              <div className={styles.metaRow}>
-                <span className={styles.metaLabel}>Platform</span>
-                <code className={styles.metaValue}>{platformLabel}</code>
-              </div>
-            </div>
-          </div>
-
-          <div className={styles.footer}>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={() => void handleCopyInfo()}
-            >
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-              <span>{copied ? "Copied" : "Copy Info"}</span>
-            </button>
-
-            <Dialog.Close className={styles.primaryButton}>Close</Dialog.Close>
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+      <div className={styles.metaCard}>
+        <div className={styles.metaRow}>
+          <span className={styles.metaLabel}>Version</span>
+          <code className={styles.metaValue}>v{version}</code>
+        </div>
+        <div className={styles.metaRow}>
+          <span className={styles.metaLabel}>Runtime</span>
+          <span className={styles.metaRuntime}>
+            {desktop ? <Monitor size={12} /> : <Globe size={12} />}
+            <span>{runtimeLabel}</span>
+          </span>
+        </div>
+        <div className={styles.metaRow}>
+          <span className={styles.metaLabel}>Platform</span>
+          <code className={styles.metaValue}>{platformLabel}</code>
+        </div>
+      </div>
+    </AppModal>
   );
 }

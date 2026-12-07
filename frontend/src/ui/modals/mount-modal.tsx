@@ -1,5 +1,4 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { Dialog } from "@base-ui/react/dialog";
 import { Field } from "@base-ui/react/field";
 import { Switch } from "@base-ui/react/switch";
 import { Toggle } from "@base-ui/react/toggle";
@@ -12,7 +11,6 @@ import {
   FolderOpen,
   PlugZap,
   ShieldCheck,
-  X,
 } from "lucide-react";
 import { useState } from "react";
 import type {
@@ -26,7 +24,12 @@ import { S3Provider } from "@/core/vfs/s3/s3-provider";
 import type { MountConfig, ProviderKind } from "@/core/vfs/types";
 import { WebDavProvider } from "@/core/vfs/webdav/webdav-provider";
 import { getRuntimeKind } from "@/platform/runtime";
-import { useDraggableDialog } from "@/ui/common/use-draggable-dialog";
+import {
+  AppModal,
+  AppModalClose,
+  AppModalDescription,
+  modalClasses,
+} from "@/ui/common/app-modal";
 import styles from "./mount-modal.module.css";
 
 export interface MountSubmission {
@@ -134,7 +137,6 @@ export function MountModal({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
-  const drag = useDraggableDialog(open);
 
   const handleBrowseFolder = async () => {
     setError(null);
@@ -302,23 +304,50 @@ export function MountModal({
   const corsSnippet = kind === "s3" ? getS3CorsSnippet() : getWebDavCorsSnippet();
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className={styles.backdrop} />
-        <Dialog.Popup className={styles.popup} {...drag.popupProps}>
-          <form className={styles.formShell} onSubmit={handleSubmit}>
-            <div className={styles.header} {...drag.handleProps}>
-              <Dialog.Title className={styles.title}>Mount Directory</Dialog.Title>
-              <Dialog.Close className={styles.closeButton} aria-label="Close">
-                <X size={16} />
-              </Dialog.Close>
-            </div>
+    <AppModal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Mount Directory"
+      size="md"
+      onSubmit={handleSubmit}
+      footer={
+        <>
+          {isRemote ? (
+            <button
+              type="button"
+              className={modalClasses.secondaryButton}
+              disabled={busy}
+              onClick={() => void handleTestConnection()}
+            >
+              <PlugZap size={13} />
+              <span>Test Connection</span>
+            </button>
+          ) : (
+            <span />
+          )}
 
-            <div className={styles.body}>
-              <Dialog.Description className={styles.description}>
-                Connect storage available for the{" "}
-                {runtime === "desktop" ? "Wails desktop (CORS-free)" : "strictly client-side web"} runtime.
-              </Dialog.Description>
+          <div className={modalClasses.footerGroup}>
+            <AppModalClose className={modalClasses.secondaryButton}>
+              Cancel
+            </AppModalClose>
+            <button
+              type="submit"
+              className={modalClasses.primaryButton}
+              disabled={busy}
+            >
+              {busy ? "Mounting…" : "Mount Directory"}
+            </button>
+          </div>
+        </>
+      }
+    >
+      <AppModalDescription className={modalClasses.description}>
+        Connect storage available for the{" "}
+        {runtime === "desktop"
+          ? "Wails desktop (CORS-free)"
+          : "strictly client-side web"}{" "}
+        runtime.
+      </AppModalDescription>
 
               <ToggleGroup
                 className={styles.providerGrid}
@@ -408,13 +437,11 @@ export function MountModal({
                     />
                     <button
                       type="button"
-                      className={styles.secondaryButton}
+                      className={modalClasses.secondaryButton}
                       onClick={handleBrowseFolder}
                     >
-                      <span className={styles.browseContent}>
-                        <FolderOpen size={14} />
-                        Browse…
-                      </span>
+                      <FolderOpen size={14} />
+                      <span>Browse…</span>
                     </button>
                   </div>
                 </Field.Root>
@@ -622,40 +649,17 @@ export function MountModal({
               </Field.Root>
 
               {testResult && (
-                <div className={testResult.ok ? styles.successBox : styles.errorBox}>
+                <div
+                  className={
+                    testResult.ok
+                      ? modalClasses.successBox
+                      : modalClasses.errorBox
+                  }
+                >
                   {testResult.message}
                 </div>
               )}
-              {error && <div className={styles.errorBox}>{error}</div>}
-            </div>
-
-            <div className={styles.footer}>
-              {isRemote ? (
-                <button
-                  type="button"
-                  className={styles.secondaryButton}
-                  disabled={busy}
-                  onClick={() => void handleTestConnection()}
-                >
-                  <span className={styles.browseContent}>
-                    <PlugZap size={13} />
-                    Test Connection
-                  </span>
-                </button>
-              ) : (
-                <span />
-              )}
-
-              <div className={styles.footerRight}>
-                <Dialog.Close className={styles.secondaryButton}>Cancel</Dialog.Close>
-                <button type="submit" className={styles.primaryButton} disabled={busy}>
-                  {busy ? "Mounting…" : "Mount Directory"}
-                </button>
-              </div>
-            </div>
-          </form>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+              {error && <div className={modalClasses.errorBox}>{error}</div>}
+    </AppModal>
   );
 }

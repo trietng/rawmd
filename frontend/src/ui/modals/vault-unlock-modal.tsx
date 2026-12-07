@@ -1,8 +1,12 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { Field } from "@base-ui/react/field";
 import { LockKeyhole } from "lucide-react";
 import { useState } from "react";
-import { useDraggableDialog } from "@/ui/common/use-draggable-dialog";
+import {
+  AppModal,
+  AppModalClose,
+  AppModalDescription,
+  modalClasses,
+} from "@/ui/common/app-modal";
 import styles from "./vault-unlock-modal.module.css";
 
 interface VaultUnlockModalProps {
@@ -19,7 +23,6 @@ export function VaultUnlockModal({
   const [passphrase, setPassphrase] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const drag = useDraggableDialog(open);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,44 +44,46 @@ export function VaultUnlockModal({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className={styles.backdrop} />
-        <Dialog.Popup className={styles.popup} {...drag.popupProps}>
-          <form onSubmit={handleSubmit}>
-            <div className={styles.header} {...drag.handleProps}>
-              <LockKeyhole size={16} />
-              <Dialog.Title className={styles.title}>
-                Unlock Browser Credential Vault
-              </Dialog.Title>
-            </div>
-            <Dialog.Description className={styles.desc}>
-              Your encrypted S3 / WebDAV credentials are stored locally in IndexedDB (Argon2id + AES-256-GCM). Enter your passphrase to unlock them for this session.
-            </Dialog.Description>
-            <Field.Root className={styles.field}>
-              <Field.Control
-                type="password"
-                className={styles.input}
-                value={passphrase}
-                onChange={(e) => setPassphrase(e.target.value)}
-                placeholder="Vault passphrase"
-                autoFocus
-              />
-            </Field.Root>
-            {error && <div className={styles.errorBox}>{error}</div>}
-            <div className={styles.footer}>
-              <Dialog.Close className={styles.secondaryButton}>Later</Dialog.Close>
-              <button
-                type="submit"
-                className={styles.primaryButton}
-                disabled={busy}
-              >
-                {busy ? "Unlocking…" : "Unlock"}
-              </button>
-            </div>
-          </form>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <AppModal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Unlock Browser Credential Vault"
+      icon={<LockKeyhole size={15} className={styles.titleIcon} />}
+      size="sm"
+      layer="top"
+      onSubmit={handleSubmit}
+      footerAlign="end"
+      footer={
+        <>
+          <AppModalClose className={modalClasses.secondaryButton}>
+            Later
+          </AppModalClose>
+          <button
+            type="submit"
+            className={modalClasses.primaryButton}
+            disabled={busy}
+          >
+            {busy ? "Unlocking…" : "Unlock"}
+          </button>
+        </>
+      }
+    >
+      <AppModalDescription className={modalClasses.description}>
+        Your encrypted S3 / WebDAV credentials are stored locally in IndexedDB
+        (Argon2id + AES-256-GCM). Enter your passphrase to unlock them for this
+        session.
+      </AppModalDescription>
+      <Field.Root className={styles.field}>
+        <Field.Control
+          type="password"
+          className={styles.input}
+          value={passphrase}
+          onChange={(e) => setPassphrase(e.target.value)}
+          placeholder="Vault passphrase"
+          autoFocus
+        />
+      </Field.Root>
+      {error && <div className={modalClasses.errorBox}>{error}</div>}
+    </AppModal>
   );
 }

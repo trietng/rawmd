@@ -1,12 +1,15 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { MergeView } from "@codemirror/merge";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { createWriterTheme } from "@/editor/themes/writer-themes";
 import type { EditorThemeId } from "@/editor/types";
-import { useDraggableDialog } from "@/ui/common/use-draggable-dialog";
+import {
+  AppModal,
+  AppModalDescription,
+  modalClasses,
+} from "@/ui/common/app-modal";
 import styles from "./conflict-modal.module.css";
 
 export interface ConflictState {
@@ -36,7 +39,6 @@ export function ConflictModal({
   onTakeRemote,
   onSaveLocalAsCopy,
 }: ConflictModalProps) {
-  const drag = useDraggableDialog(conflict !== null);
   const hostRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -71,75 +73,66 @@ export function ConflictModal({
   }, [conflict, theme]);
 
   return (
-    <Dialog.Root
+    <AppModal
       open={conflict !== null}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-    >
-      <Dialog.Portal>
-        <Dialog.Backdrop className={styles.backdrop} />
-        <Dialog.Popup className={styles.popup} {...drag.popupProps}>
-          <div className={styles.header} {...drag.handleProps}>
-            <div className={styles.titleGroup}>
-              <AlertTriangle size={16} className={styles.warnIcon} />
-              <Dialog.Title className={styles.title}>
-                Save Conflict: {conflict?.fileName}
-              </Dialog.Title>
-            </div>
-            <Dialog.Close className={styles.closeButton} aria-label="Close">
-              <X size={16} />
-            </Dialog.Close>
-          </div>
+      title={`Save Conflict: ${conflict?.fileName ?? ""}`}
+      icon={<AlertTriangle size={16} className={styles.warnIcon} />}
+      size="xl"
+      layer="top"
+      unpaddedBody
+      footer={
+        conflict ? (
+          <>
+            <button
+              type="button"
+              className={modalClasses.secondaryButton}
+              onClick={onClose}
+            >
+              Cancel
+            </button>
 
-          <Dialog.Description className={styles.description}>
-            The remote copy of <strong>{conflict?.filePath}</strong> changed since you opened it (ETag / version mismatch). Compare your local edits against the latest remote version before choosing how to resolve.
-          </Dialog.Description>
-
-          <div className={styles.columnHeaders}>
-            <div className={styles.columnHeader}>Your Local Unsaved Edits</div>
-            <div className={styles.columnHeader}>Latest Remote Version</div>
-          </div>
-
-          <div ref={hostRef} className={styles.mergeHost} />
-
-          {conflict && (
-            <div className={styles.footer}>
+            <div className={modalClasses.footerGroup}>
               <button
                 type="button"
-                className={styles.secondaryButton}
-                onClick={onClose}
+                className={modalClasses.secondaryButton}
+                onClick={() => void onTakeRemote(conflict)}
               >
-                Cancel
+                Take Remote (Discard Local)
               </button>
-
-              <div className={styles.actionGroup}>
-                <button
-                  type="button"
-                  className={styles.secondaryButton}
-                  onClick={() => void onTakeRemote(conflict)}
-                >
-                  Take Remote (Discard Local)
-                </button>
-                <button
-                  type="button"
-                  className={styles.primaryButton}
-                  onClick={() => void onSaveLocalAsCopy(conflict)}
-                >
-                  Save Local as Copy
-                </button>
-                <button
-                  type="button"
-                  className={styles.dangerButton}
-                  onClick={() => void onKeepLocal(conflict)}
-                >
-                  Keep Local (Overwrite Remote)
-                </button>
-              </div>
+              <button
+                type="button"
+                className={modalClasses.primaryButton}
+                onClick={() => void onSaveLocalAsCopy(conflict)}
+              >
+                Save Local as Copy
+              </button>
+              <button
+                type="button"
+                className={modalClasses.dangerButton}
+                onClick={() => void onKeepLocal(conflict)}
+              >
+                Keep Local (Overwrite Remote)
+              </button>
             </div>
-          )}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </>
+        ) : null
+      }
+    >
+      <AppModalDescription className={styles.description}>
+        The remote copy of <strong>{conflict?.filePath}</strong> changed since
+        you opened it (ETag / version mismatch). Compare your local edits
+        against the latest remote version before choosing how to resolve.
+      </AppModalDescription>
+
+      <div className={styles.columnHeaders}>
+        <div className={styles.columnHeader}>Your Local Unsaved Edits</div>
+        <div className={styles.columnHeader}>Latest Remote Version</div>
+      </div>
+
+      <div ref={hostRef} className={styles.mergeHost} />
+    </AppModal>
   );
 }
