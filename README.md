@@ -45,7 +45,7 @@ Most writing apps hide your formatting behind rich-text boxes that break when yo
 
 `rawmd` runs both as a native desktop app and directly in your browser:
 
-- **Desktop App (Windows, macOS, Linux)**
+- **Desktop App (Windows, Linux)**
   - Download the latest release from the [Releases](https://github.com/trietng/rawmd/releases) page.
   - Files live directly on your computer (`~/.rawmd/storage` by default, or mount any existing folder).
   - Settings are stored in `~/.rawmd/settings.json` (editable visually or directly as JSON inside **Settings**).

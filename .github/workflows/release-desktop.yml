@@ -20,9 +20,6 @@ jobs:
           - os: windows-latest
             artifact_name: rawmd-windows-amd64
             output_path: bin/rawmd.exe
-          - os: macos-latest
-            artifact_name: rawmd-macos-universal
-            output_path: bin/rawmd
           - os: ubuntu-latest
             artifact_name: rawmd-linux-amd64
             output_path: bin/rawmd
