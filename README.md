@@ -1,59 +1,98 @@
-# Welcome to Your New Wails3 Project!
+<p align="center">
+  <img src="build/appicon.svg" alt="rawmd icon" width="84" height="84" />
+</p>
 
-Congratulations on generating your Wails3 application! This README will guide you through the next steps to get your project up and running.
+<h1 align="center">rawmd</h1>
 
-## Getting Started
+<p align="center">
+  A clean, code-editor-style <strong>Markdown &amp; HTML writing studio</strong> for writers who prefer working directly in raw markup.
+</p>
 
-1. Navigate to your project directory in the terminal.
+---
 
-2. To run your application in development mode, use the following command:
+## Why rawmd?
 
-   ```
-   wails3 dev
-   ```
+Most writing apps hide your formatting behind rich-text boxes that break when you paste chapters onto Royal Road, Reddit, GitHub, Discord, or Obsidian. **rawmd** keeps your text plain, fast, and predictable—while giving you live preview, instant platform checks, and one-click conversion between formats.
 
-   This will start your application and enable hot-reloading for both frontend and backend changes.
+- **Write in raw Markdown or HTML** with syntax highlighting, live side-by-side preview, and synchronized scrolling.
+- **Catch platform issues as you type**—like disallowed Royal Road HTML tags, dark-mode contrast traps, unclosed tags, or Reddit/Discord character limits.
+- **Convert between platforms safely** with a built-in converter that warns you if a target platform doesn't support something in your draft before you overwrite anything.
+- **Paste or drop images** straight into your document—they save automatically to your workspace's `./assets/` folder and insert the right Markdown or `<img>` markup.
+- **Stay comfortable during long sessions** with 4 themes (*Midnight*, *Paper*, *Sepia*, *True Black*), adjustable typography and line width, Typewriter Scroll, Document Outline, and Zen Mode.
+- **Keep your drafts safe** with automatic crash-recovery buffers and side-by-side conflict diffs if a file changes externally.
 
-3. To build your application for production, use:
+---
 
-   ```
-   wails3 build
-   ```
+## Supported Dialects & File Extensions
 
-   This will create a production-ready executable in the `build` directory.
+`rawmd` automatically picks the right formatting rules from your file extension:
 
-## Exploring Wails3 Features
+| Extension | Dialect | Great For |
+| --- | --- | --- |
+| `.md` | **CommonMark** | Clean, portable everyday Markdown |
+| `.gfm.md` | **GitHub Flavored Markdown** | Tables, task lists, footnotes, and GitHub callout alerts |
+| `.reddit.md` | **Reddit Markdown** | Spoilers (`>!text!<`), superscripts, 10k/40k char limits, Old Reddit copy |
+| `.obsidian.md` | **Obsidian Markdown** | `[[wikilinks]]`, `![[embeds]]`, `==highlights==`, callouts, and math |
+| `.discord.md` | **Discord Markdown** | `||spoilers||`, `__underline__`, `-# subtext`, and 2k/4k char limits |
+| `.pandoc.md` | **Pandoc Markdown** | `^sup^`, `~sub~`, definition lists, footnotes, citations, and math |
+| `.rr.html` | **Royal Road HTML** | Safe chapter HTML, LitRPG stat/callout tables, tag auto-close & linked tag rename, rich-text copy for Royal Road |
 
-Now that you have your project set up, it's time to explore the features that Wails3 offers:
+> **Tip:** You can switch dialects anytime from the status bar (or **Menu → Dialect**), or pin a dialect at the top of any file with `<!-- rawmd:dialect=github -->`.
 
-1. **Check out the examples**: The best way to learn is by example. Visit the `examples` directory in the `v3/examples` directory to see various sample applications.
+---
 
-2. **Run an example**: To run any of the examples, navigate to the example's directory and use:
+## Desktop & Web
 
-   ```
-   go run .
-   ```
+`rawmd` runs both as a native desktop app and directly in your browser:
 
-   Note: Some examples may be under development during the alpha phase.
+- **Desktop App (Windows, macOS, Linux)**
+  - Download the latest release from the [Releases](https://github.com/trietng/rawmd/releases) page.
+  - Files live directly on your computer (`~/.rawmd/storage` by default, or mount any existing folder).
+  - Settings are stored in `~/.rawmd/settings.json` (editable visually or directly as JSON inside **Settings**).
+  - Optional S3/R2 and WebDAV cloud mounts store credentials in your OS Keychain.
+- **Web App**
+  - Runs 100% locally in your browser with no account or server required.
+  - Saves workspaces in browser storage (IndexedDB) with one-click ZIP export and import.
+  - Optional S3/R2 and WebDAV mounts support session-only or passphrase-encrypted local credentials.
 
-3. **Explore the documentation**: Visit the [Wails3 documentation](https://v3.wails.io/) for in-depth guides and API references.
+---
 
-4. **Join the community**: Have questions or want to share your progress? Join the [Wails Discord](https://discord.gg/JDdSxwjhGf) or visit the [Wails discussions on GitHub](https://github.com/wailsapp/wails/discussions).
+## Handy Shortcuts
 
-## Project Structure
+Replace `Ctrl` with `⌘` on macOS.
 
-Take a moment to familiarize yourself with your project structure:
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+S` | Save active file |
+| `Ctrl+P` | Quick Open any file |
+| `Ctrl+F` | Find & Replace in current file |
+| `Ctrl+Shift+F` | Search across mounted directories |
+| `Ctrl+Shift+O` | Jump to heading / scene break / table |
+| `Ctrl+Shift+P` | Open Command Palette |
+| `Ctrl+,` | Open Settings (Appearance, Typography, Editor, `settings.json`) |
+| `Ctrl+\` | Toggle Zen Mode |
+| `Ctrl+B` / `Ctrl+I` | Bold / Italic (adapts to Markdown or HTML) |
+| `Ctrl+Shift+X` | Strikethrough |
+| `Ctrl+E` / `Ctrl+K` | Inline code / Insert link |
+| `Ctrl+Shift+S` | Wrap spoiler (Reddit / Discord) |
 
-- `frontend/`: Contains your frontend code (HTML, CSS, JavaScript/TypeScript)
-- `main.go`: The entry point of your Go backend
-- `app.go`: Define your application structure and methods here
-- `wails.json`: Configuration file for your Wails project
+---
 
-## Next Steps
+## Running from Source
 
-1. Modify the frontend in the `frontend/` directory to create your desired UI.
-2. Add backend functionality in `main.go`.
-3. Use `wails3 dev` to see your changes in real-time.
-4. When ready, build your application with `wails3 build`.
+If you want to run or build `rawmd` locally:
 
-Happy coding with Wails3! If you encounter any issues or have questions, don't hesitate to consult the documentation or reach out to the Wails community.
+```bash
+# Web dev server (requires Node.js + pnpm)
+pnpm --dir frontend install
+pnpm --dir frontend dev
+
+# Desktop app (also requires Go + Wails v3)
+wails3 dev
+```
+
+---
+
+## License
+
+Licensed under the [GNU General Public License v3.0](LICENSE).
