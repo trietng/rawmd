@@ -9,6 +9,8 @@ import {
   FolderSearch,
   FolderTree,
   ListTree,
+  Lock,
+  LockOpen,
   Maximize2,
   Minimize2,
   Plus,
@@ -88,7 +90,10 @@ import { AppTooltip } from "@/ui/common/app-tooltip";
 import { FileExplorer } from "@/ui/explorer/file-explorer";
 import type { ConflictState } from "@/ui/modals/conflict-modal";
 import type { MountSubmission } from "@/ui/modals/mount-modal";
-import type { SettingsSectionId } from "@/ui/modals/settings-modal";
+import type {
+  BrowserVaultState,
+  SettingsSectionId,
+} from "@/ui/modals/settings-modal";
 import type {
   PaletteCommand,
   PaletteMode,
@@ -283,12 +288,35 @@ export function Workbench() {
   const [providers, setProviders] = useState<Map<string, DirectoryProvider>>(
     () => new Map()
   );
+  const [encryptedMountIds, setEncryptedMountIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [vaultUnlocked, setVaultUnlocked] = useState<boolean>(() =>
+    isDesktopRuntime() ? true : sharedCredentialVault.isUnlocked()
+  );
+  const [vaultHydrated, setVaultHydrated] = useState<boolean>(() =>
+    isDesktopRuntime()
+  );
+
+  const refreshVaultState = useCallback(async () => {
+    if (isDesktopRuntime()) return;
+    const ids = await sharedCredentialVault.getEncryptedMountIds();
+    setEncryptedMountIds(ids);
+    setVaultUnlocked(sharedCredentialVault.isUnlocked());
+    setVaultHydrated(true);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       const next = new Map<string, DirectoryProvider>();
       for (const mount of mounts) {
+        if (
+          !vaultHydrated &&
+          (mount.kind === "s3" || mount.kind === "webdav")
+        ) {
+          continue;
+        }
         const existing = providersRef.current.get(mount.id);
         if (existing) {
           next.set(mount.id, existing);
@@ -307,7 +335,7 @@ export function Workbench() {
     return () => {
       cancelled = true;
     };
-  }, [mounts]);
+  }, [mounts, vaultHydrated]);
   providersRef.current = providers;
 
   const notify = useCallback((message: string) => {
@@ -334,15 +362,61 @@ export function Workbench() {
     };
   }, []);
 
-  // Prompt to unlock encrypted Web credential vault if S3/WebDAV mounts have stored secrets.
+  // Track encrypted Web vault state without auto-prompting on page load.
   useEffect(() => {
     if (isDesktopRuntime()) return;
-    const hasRemote = mounts.some((m) => m.kind === "s3" || m.kind === "webdav");
-    if (!hasRemote || sharedCredentialVault.isUnlocked()) return;
-    void sharedCredentialVault.hasEncryptedSecrets().then((has) => {
-      if (has) setShowVaultUnlock(true);
-    });
-  }, [mounts]);
+    void refreshVaultState();
+  }, [mounts, refreshVaultState]);
+
+  const lockedMountIds = useMemo<Set<string>>(() => {
+    if (isDesktopRuntime() || vaultUnlocked || encryptedMountIds.size === 0) {
+      return new Set();
+    }
+    return new Set(encryptedMountIds);
+  }, [vaultUnlocked, encryptedMountIds]);
+
+  const vaultState: BrowserVaultState = useMemo(() => {
+    if (isDesktopRuntime() || encryptedMountIds.size === 0) {
+      return "none";
+    }
+    return vaultUnlocked ? "unlocked" : "locked";
+  }, [vaultUnlocked, encryptedMountIds]);
+
+  const unlockedMounts = useMemo(
+    () => mounts.filter((m) => !lockedMountIds.has(m.id)),
+    [mounts, lockedMountIds]
+  );
+
+  const handleUnlockVault = useCallback(
+    async (passphrase: string) => {
+      const count = await sharedCredentialVault.unlockWithPassphrase(passphrase);
+      await refreshVaultState();
+      setRefreshSignal((n) => n + 1);
+      notify(`Unlocked ${count} encrypted remote credential(s)`);
+    },
+    [refreshVaultState, notify]
+  );
+
+  const handleLockVault = useCallback(() => {
+    sharedCredentialVault.lock();
+    for (const mountId of encryptedMountIds) {
+      clearWorkspaceFileCache(mountId);
+    }
+    setVaultUnlocked(false);
+    setRefreshSignal((n) => n + 1);
+    notify("Locked browser credential vault");
+  }, [encryptedMountIds, notify]);
+
+  const handleResetVault = useCallback(async () => {
+    const affectedIds = Array.from(encryptedMountIds);
+    await sharedCredentialVault.resetVault();
+    for (const mountId of affectedIds) {
+      clearWorkspaceFileCache(mountId);
+    }
+    await refreshVaultState();
+    setRefreshSignal((n) => n + 1);
+    notify("Cleared browser credential vault");
+  }, [encryptedMountIds, refreshVaultState, notify]);
 
   // Hydrate desktop ~/.rawmd/settings.json and ~/.rawmd/mounts.json (defaulting to ~/.rawmd/storage/).
   useEffect(() => {
@@ -969,8 +1043,10 @@ export function Workbench() {
         if (secret) {
           await sharedCredentialVault.deleteSecret(config.id);
         }
+        await refreshVaultState();
         throw new Error(test.message);
       }
+      await refreshVaultState();
       setMounts((prev) => {
         const next = [...prev, config];
         void saveMountsAsync(next);
@@ -978,7 +1054,7 @@ export function Workbench() {
       });
       notify(test.message);
     },
-    [notify]
+    [notify, refreshVaultState]
   );
 
   const handleUnmount = useCallback(
@@ -988,7 +1064,9 @@ export function Workbench() {
       }
       assetCacheRef.current.revokeMount(mountId);
       clearWorkspaceFileCache(mountId);
-      void sharedCredentialVault.deleteSecret(mountId);
+      void sharedCredentialVault
+        .deleteSecret(mountId)
+        .finally(() => void refreshVaultState());
       setMounts((prev) => {
         const next = prev.filter((m) => m.id !== mountId);
         void saveMountsAsync(next);
@@ -996,7 +1074,7 @@ export function Workbench() {
       });
       notify("Unmounted directory");
     },
-    [notify]
+    [notify, refreshVaultState]
   );
 
   const handleResolveKeepLocal = useCallback(
@@ -1342,6 +1420,26 @@ export function Workbench() {
         category: "Settings",
         run: () => openSettingsModal("json"),
       },
+      ...(!isDesktopRuntime() && vaultState === "locked"
+        ? [
+            {
+              id: "vault-unlock",
+              label: "Unlock Browser Credential Vault...",
+              category: "Vault",
+              run: () => setShowVaultUnlock(true),
+            },
+          ]
+        : []),
+      ...(!isDesktopRuntime() && vaultState === "unlocked"
+        ? [
+            {
+              id: "vault-lock",
+              label: "Lock Browser Credential Vault",
+              category: "Vault",
+              run: () => handleLockVault(),
+            },
+          ]
+        : []),
       {
         id: "help-about",
         label: "About rawmd",
@@ -1416,6 +1514,8 @@ export function Workbench() {
       updateSettings,
       openSettingsModal,
       notify,
+      vaultState,
+      handleLockVault,
     ]
   );
 
@@ -1756,6 +1856,44 @@ export function Workbench() {
               </div>
 
               <div className={styles.railBottom}>
+                {!isDesktopRuntime() && vaultState !== "none" && (
+                  <AppTooltip
+                    content={
+                      vaultState === "locked"
+                        ? "Unlock Browser Vault"
+                        : "Lock Browser Vault"
+                    }
+                    side="right"
+                  >
+                    <button
+                      type="button"
+                      className={`${styles.railButton} ${
+                        vaultState === "locked"
+                          ? styles.railButtonWarn
+                          : styles.railButtonUnlocked
+                      }`}
+                      onClick={() => {
+                        if (vaultState === "locked") {
+                          setShowVaultUnlock(true);
+                        } else {
+                          handleLockVault();
+                        }
+                      }}
+                      aria-label={
+                        vaultState === "locked"
+                          ? "Unlock Browser Vault"
+                          : "Lock Browser Vault"
+                      }
+                    >
+                      {vaultState === "locked" ? (
+                        <Lock className={styles.railIcon} />
+                      ) : (
+                        <LockOpen className={styles.railIcon} />
+                      )}
+                    </button>
+                  </AppTooltip>
+                )}
+
                 <AppTooltip content={`Settings (${mod}+,)`} side="right">
                   <button
                     type="button"
@@ -1789,11 +1927,13 @@ export function Workbench() {
                 <FileExplorer
                   mounts={mounts}
                   providers={providers}
+                  lockedMountIds={lockedMountIds}
                   activeMountId={activeTab?.mountId ?? null}
                   activePath={activeTab?.path ?? null}
                   exportDir={settings.exportDir}
                   refreshSignal={refreshSignal}
                   onOpenMountModal={() => setShowMountModal(true)}
+                  onUnlockVault={() => setShowVaultUnlock(true)}
                   onUnmount={handleUnmount}
                   onOpenFile={(mId, p) => void handleOpenFile(mId, p)}
                   onCreateFile={handleCreateFileInMount}
@@ -1993,11 +2133,8 @@ export function Workbench() {
             <VaultUnlockModal
               open={showVaultUnlock}
               onOpenChange={setShowVaultUnlock}
-              onUnlock={async (passphrase) => {
-                const count = await sharedCredentialVault.unlockWithPassphrase(passphrase);
-                setRefreshSignal((n) => n + 1);
-                notify(`Unlocked ${count} encrypted remote credential(s)`);
-              }}
+              onUnlock={handleUnlockVault}
+              onOpenVaultSettings={() => openSettingsModal("storage")}
             />
           )}
 
@@ -2008,6 +2145,11 @@ export function Workbench() {
               onOpenChange={setShowSettingsModal}
               settings={settings}
               desktopPaths={desktopPaths}
+              vaultState={vaultState}
+              vaultMountCount={encryptedMountIds.size}
+              onUnlockVault={() => setShowVaultUnlock(true)}
+              onLockVault={handleLockVault}
+              onResetVault={handleResetVault}
               onChange={updateSettings}
               onReplaceSettings={replaceSettings}
               onNotify={notify}
@@ -2028,7 +2170,7 @@ export function Workbench() {
               onOpenChange={setPaletteOpen}
               commands={paletteCommands}
               outline={documentOutline}
-              mounts={mounts}
+              mounts={unlockedMounts}
               providers={providers}
               cacheVersion={refreshSignal}
               onOpenFile={(mId, p) => void handleOpenFile(mId, p)}
@@ -2040,7 +2182,7 @@ export function Workbench() {
             <WorkspaceSearchModal
               open={showWorkspaceSearch}
               onOpenChange={setShowWorkspaceSearch}
-              mounts={mounts}
+              mounts={unlockedMounts}
               providers={providers}
               openTabs={searchableOpenTabs}
               onSelectHit={(hit) => void handleSelectSearchHit(hit)}

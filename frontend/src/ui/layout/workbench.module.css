@@ -350,6 +350,24 @@
   background-color: var(--accent);
 }
 
+.railButtonWarn {
+  color: var(--warning);
+}
+
+.railButtonWarn:hover {
+  background-color: rgba(251, 191, 36, 0.14);
+  color: var(--warning);
+}
+
+.railButtonUnlocked {
+  color: var(--accent);
+}
+
+.railButtonUnlocked:hover {
+  background-color: var(--bg-hover);
+  color: var(--accent);
+}
+
 .railIcon {
   width: 16px;
   height: 16px;

@@ -10,6 +10,7 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  Lock,
   Pencil,
   Plus,
   RefreshCw,
@@ -42,6 +43,8 @@ interface FileExplorerProps {
   activePath: string | null;
   exportDir: string;
   refreshSignal: number;
+  lockedMountIds?: Set<string>;
+  onUnlockVault?: () => void;
   onOpenMountModal: () => void;
   onUnmount: (mountId: string) => void;
   onOpenFile: (mountId: string, filePath: string) => void;
@@ -104,6 +107,8 @@ export function FileExplorer({
   activePath,
   exportDir,
   refreshSignal,
+  lockedMountIds,
+  onUnlockVault,
   onOpenMountModal,
   onUnmount,
   onOpenFile,
@@ -124,6 +129,7 @@ export function FileExplorer({
 
   const zipInputRef = useRef<HTMLInputElement | null>(null);
   const zipTargetMountRef = useRef<string | null>(null);
+  const prevLockedRef = useRef<Set<string>>(new Set());
 
   const dirKey = (mountId: string, dirPath: string) => `${mountId}::${dirPath}`;
 
@@ -218,21 +224,41 @@ export function FileExplorer({
   );
 
   useEffect(() => {
+    const prevLocked = prevLockedRef.current;
+    const nextLocked = new Set<string>(lockedMountIds ?? []);
+
     for (const mount of mounts) {
+      if (nextLocked.has(mount.id)) {
+        setExpandedMounts((prev) =>
+          prev[mount.id] === false ? prev : { ...prev, [mount.id]: false }
+        );
+        setMountErrors((prev) =>
+          prev[mount.id] ? { ...prev, [mount.id]: null } : prev
+        );
+        pruneDirSubtree(mount.id, "/");
+        continue;
+      }
+
+      const wasLocked = prevLocked.has(mount.id);
       setExpandedMounts((prev) =>
-        prev[mount.id] === undefined ? { ...prev, [mount.id]: true } : prev
+        prev[mount.id] === undefined || wasLocked
+          ? { ...prev, [mount.id]: true }
+          : prev
       );
       void loadDirectory(mount.id, "/");
     }
+
     for (const [key, isOpen] of Object.entries(expandedDirs)) {
       if (!isOpen) continue;
       const [mId, dPath] = key.split("::");
-      if (mId && dPath && providers.has(mId)) {
+      if (mId && dPath && !nextLocked.has(mId) && providers.has(mId)) {
         void loadDirectory(mId, dPath);
       }
     }
+
+    prevLockedRef.current = nextLocked;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounts, providers, refreshSignal]);
+  }, [mounts, providers, refreshSignal, lockedMountIds]);
 
   const setDirOpen = (mountId: string, dirPath: string, open: boolean) => {
     const key = dirKey(mountId, dirPath);
@@ -620,98 +646,135 @@ export function FileExplorer({
           </div>
         ) : (
           mounts.map((mount) => {
-            const isExpanded = expandedMounts[mount.id] ?? true;
-            const errMsg = mountErrors[mount.id];
+            const isLocked = Boolean(lockedMountIds?.has(mount.id));
+            const isExpanded = !isLocked && (expandedMounts[mount.id] ?? true);
+            const errMsg = isLocked ? null : mountErrors[mount.id];
 
             return (
               <Collapsible.Root
                 key={mount.id}
                 className={styles.mountBlock}
                 open={isExpanded}
-                onOpenChange={(open) =>
-                  setExpandedMounts((prev) => ({ ...prev, [mount.id]: open }))
-                }
+                onOpenChange={(open) => {
+                  if (isLocked) {
+                    onUnlockVault?.();
+                    return;
+                  }
+                  setExpandedMounts((prev) => ({ ...prev, [mount.id]: open }));
+                }}
               >
                 <div className={styles.mountHeader}>
                   <AppTooltip
-                    content={mount.kind === "offline" ? mount.rootPath : mount.label}
+                    content={
+                      isLocked
+                        ? `${mount.label} is locked — click to unlock browser vault`
+                        : mount.kind === "offline"
+                          ? mount.rootPath
+                          : mount.label
+                    }
                     side="right"
                   >
-                    <Collapsible.Trigger className={styles.mountLabelButton}>
-                      <ChevronRight size={13} className={styles.chevron} />
-                      <span className={styles.mountName}>{mount.label}</span>
-                      <span className={styles.mountKindTag}>
-                        {MOUNT_KIND_LABELS[mount.kind]}
-                      </span>
-                    </Collapsible.Trigger>
+                    {isLocked ? (
+                      <button
+                        type="button"
+                        className={styles.mountLabelButton}
+                        onClick={() => onUnlockVault?.()}
+                      >
+                        <Lock size={12} className={styles.lockedIcon} />
+                        <span className={styles.mountName}>{mount.label}</span>
+                        <span className={styles.lockedBadge}>Locked</span>
+                      </button>
+                    ) : (
+                      <Collapsible.Trigger className={styles.mountLabelButton}>
+                        <ChevronRight size={13} className={styles.chevron} />
+                        <span className={styles.mountName}>{mount.label}</span>
+                        <span className={styles.mountKindTag}>
+                          {MOUNT_KIND_LABELS[mount.kind]}
+                        </span>
+                      </Collapsible.Trigger>
+                    )}
                   </AppTooltip>
 
                   <div className={styles.mountActions}>
-                    <AppTooltip content="New file" side="top">
-                      <button
-                        type="button"
-                        className={styles.smallIconButton}
-                        onClick={() => openCreateFileDialog(mount.id, "/")}
-                        aria-label="New file"
-                      >
-                        <FilePlus2 size={13} />
-                      </button>
-                    </AppTooltip>
-                    <AppTooltip content="New folder" side="top">
-                      <button
-                        type="button"
-                        className={styles.smallIconButton}
-                        onClick={() => openCreateFolderDialog(mount.id, "/")}
-                        aria-label="New folder"
-                      >
-                        <FolderPlus size={13} />
-                      </button>
-                    </AppTooltip>
-                    {(mount.kind === "indexeddb" || mount.kind === "offline") && (
-                      <AppTooltip
-                        content={
-                          isDesktopRuntime()
-                            ? "Export directory as ZIP"
-                            : "Export ZIP backup"
-                        }
-                        side="top"
-                      >
+                    {isLocked ? (
+                      <AppTooltip content="Unlock browser credential vault" side="top">
                         <button
                           type="button"
-                          className={styles.smallIconButton}
-                          onClick={() => void handleExportZip(mount.id, mount.label)}
-                          aria-label={
-                            isDesktopRuntime()
-                              ? "Export directory as ZIP"
-                              : "Export ZIP backup"
-                          }
+                          className={styles.unlockChip}
+                          onClick={() => onUnlockVault?.()}
                         >
-                          <Download size={13} />
+                          Unlock
                         </button>
                       </AppTooltip>
+                    ) : (
+                      <>
+                        <AppTooltip content="New file" side="top">
+                          <button
+                            type="button"
+                            className={styles.smallIconButton}
+                            onClick={() => openCreateFileDialog(mount.id, "/")}
+                            aria-label="New file"
+                          >
+                            <FilePlus2 size={13} />
+                          </button>
+                        </AppTooltip>
+                        <AppTooltip content="New folder" side="top">
+                          <button
+                            type="button"
+                            className={styles.smallIconButton}
+                            onClick={() => openCreateFolderDialog(mount.id, "/")}
+                            aria-label="New folder"
+                          >
+                            <FolderPlus size={13} />
+                          </button>
+                        </AppTooltip>
+                        {(mount.kind === "indexeddb" || mount.kind === "offline") && (
+                          <AppTooltip
+                            content={
+                              isDesktopRuntime()
+                                ? "Export directory as ZIP"
+                                : "Export ZIP backup"
+                            }
+                            side="top"
+                          >
+                            <button
+                              type="button"
+                              className={styles.smallIconButton}
+                              onClick={() => void handleExportZip(mount.id, mount.label)}
+                              aria-label={
+                                isDesktopRuntime()
+                                  ? "Export directory as ZIP"
+                                  : "Export ZIP backup"
+                              }
+                            >
+                              <Download size={13} />
+                            </button>
+                          </AppTooltip>
+                        )}
+                        {mount.kind === "indexeddb" && (
+                          <AppTooltip content="Import ZIP archive" side="top">
+                            <button
+                              type="button"
+                              className={styles.smallIconButton}
+                              onClick={() => triggerImportZip(mount.id)}
+                              aria-label="Import ZIP archive"
+                            >
+                              <Upload size={13} />
+                            </button>
+                          </AppTooltip>
+                        )}
+                        <AppTooltip content="Refresh directory" side="top">
+                          <button
+                            type="button"
+                            className={styles.smallIconButton}
+                            onClick={() => void loadDirectory(mount.id, "/")}
+                            aria-label="Refresh directory"
+                          >
+                            <RefreshCw size={12} />
+                          </button>
+                        </AppTooltip>
+                      </>
                     )}
-                    {mount.kind === "indexeddb" && (
-                      <AppTooltip content="Import ZIP archive" side="top">
-                        <button
-                          type="button"
-                          className={styles.smallIconButton}
-                          onClick={() => triggerImportZip(mount.id)}
-                          aria-label="Import ZIP archive"
-                        >
-                          <Upload size={13} />
-                        </button>
-                      </AppTooltip>
-                    )}
-                    <AppTooltip content="Refresh directory" side="top">
-                      <button
-                        type="button"
-                        className={styles.smallIconButton}
-                        onClick={() => void loadDirectory(mount.id, "/")}
-                        aria-label="Refresh directory"
-                      >
-                        <RefreshCw size={12} />
-                      </button>
-                    </AppTooltip>
                     {(() => {
                       const isDefault = isDefaultMount(mount);
                       return (
@@ -745,9 +808,11 @@ export function FileExplorer({
                 </div>
 
                 {errMsg && <div className={styles.errorNote}>{errMsg}</div>}
-                <Collapsible.Panel className={styles.collapsiblePanel}>
-                  {renderEntries(mount.id, "/", 0)}
-                </Collapsible.Panel>
+                {!isLocked && (
+                  <Collapsible.Panel className={styles.collapsiblePanel}>
+                    {renderEntries(mount.id, "/", 0)}
+                  </Collapsible.Panel>
+                )}
               </Collapsible.Root>
             );
           })

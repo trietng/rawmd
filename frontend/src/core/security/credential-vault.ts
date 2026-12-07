@@ -208,20 +208,28 @@ export class CredentialVault {
     return (await db.count("secrets")) > 0;
   }
 
+  async getEncryptedMountIds(): Promise<Set<string>> {
+    if (this.runtime === "desktop") return new Set();
+    const db = await this.getDb();
+    if (!db) return new Set();
+    const keys = await db.getAllKeys("secrets");
+    return new Set(keys.map(String));
+  }
+
   async setSecret(
     mountId: string,
     secret: MountSecret,
     options?: { persistence?: WebSecretPersistence; passphrase?: string }
   ): Promise<void> {
-    this.memoryCache.set(mountId, secret);
-
     if (this.runtime === "desktop") {
+      this.memoryCache.set(mountId, secret);
       await this.desktopBridge.setSecret(mountId, JSON.stringify(secret));
       return;
     }
 
     const mode = options?.persistence ?? "session";
     if (mode !== "encrypted") {
+      this.memoryCache.set(mountId, secret);
       return;
     }
 
@@ -260,7 +268,13 @@ export class CredentialVault {
       const existingRecords = await db.getAll("secrets");
       for (const rec of existingRecords) {
         if (rec.mountId !== mountId) {
-          await decryptWithAad(key, rec);
+          try {
+            await decryptWithAad(key, rec);
+          } catch {
+            throw new Error(
+              "Incorrect passphrase for your existing browser vault."
+            );
+          }
           break;
         }
       }
@@ -274,6 +288,7 @@ export class CredentialVault {
       ...encrypted,
       updatedAt: Date.now(),
     });
+    this.memoryCache.set(mountId, secret);
   }
 
   async getSecret<T extends MountSecret = MountSecret>(
@@ -337,6 +352,18 @@ export class CredentialVault {
   lock(): void {
     this.vaultKey = null;
     this.memoryCache.clear();
+  }
+
+  async resetVault(): Promise<void> {
+    this.vaultKey = null;
+    this.memoryCache.clear();
+    if (this.runtime === "desktop") {
+      return;
+    }
+    const db = await this.getDb();
+    if (!db) return;
+    await db.clear("secrets");
+    await db.clear("meta");
   }
 
   async deleteSecret(mountId: string): Promise<void> {

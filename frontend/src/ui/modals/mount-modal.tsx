@@ -12,11 +12,12 @@ import {
   PlugZap,
   ShieldCheck,
 } from "lucide-react";
-import { useState } from "react";
-import type {
-  MountSecret,
-  WebDavCredentials,
-  WebSecretPersistence,
+import { useEffect, useState } from "react";
+import {
+  sharedCredentialVault,
+  type MountSecret,
+  type WebDavCredentials,
+  type WebSecretPersistence,
 } from "@/core/security/credential-vault";
 import { pickOfflineDirectory } from "@/core/vfs/offline/offline-provider";
 import { getAvailableProviderKinds } from "@/core/vfs/registry";
@@ -130,6 +131,22 @@ export function MountModal({
   // Web credential persistence
   const [webPersistence, setWebPersistence] = useState<WebSecretPersistence>("session");
   const [vaultPassphrase, setVaultPassphrase] = useState("");
+  const [vaultUnlocked, setVaultUnlocked] = useState(
+    () => runtime === "desktop" || sharedCredentialVault.isUnlocked()
+  );
+  const [hasExistingVault, setHasExistingVault] = useState(false);
+
+  useEffect(() => {
+    if (!open || runtime !== "web") return;
+    setVaultUnlocked(sharedCredentialVault.isUnlocked());
+    let cancelled = false;
+    void sharedCredentialVault.hasEncryptedSecrets().then((has) => {
+      if (!cancelled) setHasExistingVault(has);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, runtime]);
 
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -200,8 +217,17 @@ export function MountModal({
       if (!s3AccessKey.trim() || !s3SecretKey.trim()) {
         throw new Error("S3 Access Key ID and Secret Access Key are required.");
       }
-      if (runtime === "web" && webPersistence === "encrypted" && !vaultPassphrase) {
-        throw new Error("Enter a passphrase to encrypt credentials in the browser vault.");
+      if (
+        runtime === "web" &&
+        webPersistence === "encrypted" &&
+        !vaultUnlocked &&
+        !vaultPassphrase
+      ) {
+        throw new Error(
+          hasExistingVault
+            ? "Enter your existing browser vault passphrase to save credentials."
+            : "Enter a passphrase to encrypt credentials in the browser vault."
+        );
       }
       return {
         config: {
@@ -228,8 +254,17 @@ export function MountModal({
     if (!davUrl.trim()) {
       throw new Error("WebDAV server base URL is required.");
     }
-    if (runtime === "web" && webPersistence === "encrypted" && !vaultPassphrase) {
-      throw new Error("Enter a passphrase to encrypt credentials in the browser vault.");
+    if (
+      runtime === "web" &&
+      webPersistence === "encrypted" &&
+      !vaultUnlocked &&
+      !vaultPassphrase
+    ) {
+      throw new Error(
+        hasExistingVault
+          ? "Enter your existing browser vault passphrase to save credentials."
+          : "Enter a passphrase to encrypt credentials in the browser vault."
+      );
     }
     return {
       config: {
@@ -292,6 +327,7 @@ export function MountModal({
     try {
       const sub = buildSubmission();
       await onAddMount(sub);
+      setVaultPassphrase("");
       onOpenChange(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to mount directory.");
@@ -621,18 +657,46 @@ export function MountModal({
                           Encrypted Vault (Argon2id + AES-GCM)
                         </Toggle>
                       </ToggleGroup>
-                      {webPersistence === "encrypted" && (
-                        <Field.Root className={styles.field}>
-                          <Field.Label className={styles.label}>Vault Passphrase</Field.Label>
-                          <Field.Control
-                            type="password"
-                            className={styles.input}
-                            value={vaultPassphrase}
-                            onChange={(e) => setVaultPassphrase(e.target.value)}
-                            placeholder="Passphrase used to encrypt keys in IndexedDB"
-                          />
-                        </Field.Root>
-                      )}
+                      {webPersistence === "encrypted" &&
+                        (vaultUnlocked ? (
+                          <p
+                            className={styles.hint}
+                            style={{ display: "flex", alignItems: "center", gap: 6 }}
+                          >
+                            <ShieldCheck
+                              size={14}
+                              style={{ flexShrink: 0, color: "var(--accent)" }}
+                            />
+                            <span>
+                              Browser vault is already unlocked for this session — credentials
+                              will be encrypted with your existing vault passphrase.
+                            </span>
+                          </p>
+                        ) : (
+                          <Field.Root className={styles.field}>
+                            <Field.Label className={styles.label}>
+                              {hasExistingVault
+                                ? "Existing Vault Passphrase"
+                                : "Vault Passphrase"}
+                            </Field.Label>
+                            <Field.Control
+                              type="password"
+                              className={styles.input}
+                              value={vaultPassphrase}
+                              onChange={(e) => setVaultPassphrase(e.target.value)}
+                              placeholder={
+                                hasExistingVault
+                                  ? "Enter your existing browser vault passphrase"
+                                  : "Create a passphrase to encrypt keys in IndexedDB"
+                              }
+                            />
+                            <p className={styles.hint}>
+                              {hasExistingVault
+                                ? "Entering your existing passphrase also unlocks your other saved remote mounts for this session."
+                                : "One shared passphrase protects all saved S3 and WebDAV mounts in this browser."}
+                            </p>
+                          </Field.Root>
+                        ))}
                     </>
                   )}
                 </div>

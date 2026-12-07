@@ -134,6 +134,46 @@
   color: var(--accent);
 }
 
+.lockedIcon {
+  flex-shrink: 0;
+  color: var(--warning);
+}
+
+.lockedBadge {
+  flex-shrink: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background-color: rgba(251, 191, 36, 0.16);
+  color: var(--warning);
+}
+
+.unlockChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 4px;
+  background-color: rgba(251, 191, 36, 0.12);
+  color: var(--warning);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+
+.unlockChip:hover {
+  background-color: rgba(251, 191, 36, 0.22);
+  border-color: var(--warning);
+}
+
 .mountActions {
   display: flex;
   flex-shrink: 0;

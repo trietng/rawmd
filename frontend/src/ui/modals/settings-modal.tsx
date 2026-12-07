@@ -26,12 +26,16 @@ import {
   Check,
   Copy,
   FolderOpen,
+  Lock,
+  LockOpen,
   Palette,
   RefreshCw,
   RotateCcw,
   Save,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   Type,
   Undo2,
 } from "lucide-react";
@@ -71,12 +75,19 @@ export type SettingsSectionId =
   | "storage"
   | "json";
 
+export type BrowserVaultState = "none" | "locked" | "unlocked";
+
 interface SettingsModalProps {
   open: boolean;
   initialSection?: SettingsSectionId;
   onOpenChange: (open: boolean) => void;
   settings: EditorSettings;
   desktopPaths?: DesktopPaths | null;
+  vaultState?: BrowserVaultState;
+  vaultMountCount?: number;
+  onUnlockVault?: () => void;
+  onLockVault?: () => void;
+  onResetVault?: () => Promise<void> | void;
   onChange: (patch: Partial<EditorSettings>) => void;
   onReplaceSettings: (next: EditorSettings) => void;
   onNotify: (message: string) => void;
@@ -257,6 +268,11 @@ export function SettingsModal({
   onOpenChange,
   settings,
   desktopPaths,
+  vaultState = "none",
+  vaultMountCount = 0,
+  onUnlockVault,
+  onLockVault,
+  onResetVault,
   onChange,
   onReplaceSettings,
   onNotify,
@@ -267,6 +283,8 @@ export function SettingsModal({
   const [activeSection, setActiveSection] =
     useState<SettingsSectionId>(initialSection);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmVaultReset, setConfirmVaultReset] = useState(false);
+  const [resettingVault, setResettingVault] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [reloadingDisk, setReloadingDisk] = useState(false);
 
@@ -282,8 +300,15 @@ export function SettingsModal({
     if (open) {
       setActiveSection(initialSection);
       setConfirmReset(false);
+      setConfirmVaultReset(false);
     }
   }, [open, initialSection]);
+
+  useEffect(() => {
+    if (vaultState === "none") {
+      setConfirmVaultReset(false);
+    }
+  }, [vaultState]);
 
   // Keep JSON draft synced with live settings when user has not edited JSON manually.
   useEffect(() => {
@@ -391,6 +416,17 @@ export function SettingsModal({
     setJsonDirty(false);
     setConfirmReset(false);
     onNotify("Restored default settings");
+  };
+
+  const handleConfirmVaultReset = async () => {
+    if (!onResetVault) return;
+    setResettingVault(true);
+    try {
+      await onResetVault();
+      setConfirmVaultReset(false);
+    } finally {
+      setResettingVault(false);
+    }
   };
 
   const canFormatJson = useMemo(() => {
@@ -801,7 +837,7 @@ export function SettingsModal({
                   <p className={styles.sectionDesc}>
                     {desktop
                       ? "Manage desktop export destinations and inspect ~/.rawmd/ config paths."
-                      : "Inspect how settings and exports are handled in the browser runtime."}
+                      : "Manage your browser credential vault, settings storage, and exports."}
                   </p>
                 </div>
 
@@ -894,19 +930,156 @@ export function SettingsModal({
                     )}
                   </>
                 ) : (
-                  <div className={styles.infoCard}>
-                    <p className={styles.infoText}>
-                      In the client-side Web runtime, settings are persisted
-                      locally in your browser&apos;s{" "}
-                      <code>localStorage</code> under{" "}
-                      <code>rawmd.editor.settings.v1</code>.
-                    </p>
-                    <p className={styles.infoText}>
-                      File and ZIP exports download directly through your
-                      browser. Use the <strong>Settings JSON</strong> section to
-                      inspect, copy, or edit the full settings payload.
-                    </p>
-                  </div>
+                  <>
+                    <div className={styles.group}>
+                      <div className={styles.fieldLabel}>
+                        Browser Credential Vault
+                      </div>
+                      <div className={styles.vaultCard}>
+                        <div className={styles.vaultStatusRow}>
+                          <div className={styles.vaultTitleGroup}>
+                            {vaultState === "locked" ? (
+                              <Lock
+                                size={14}
+                                className={styles.vaultIconLocked}
+                              />
+                            ) : vaultState === "unlocked" ? (
+                              <LockOpen
+                                size={14}
+                                className={styles.vaultIconUnlocked}
+                              />
+                            ) : (
+                              <ShieldCheck
+                                size={14}
+                                className={styles.vaultIconNeutral}
+                              />
+                            )}
+                            <span className={styles.vaultCardTitle}>
+                              Encrypted Remote Credentials
+                            </span>
+                          </div>
+                          <span
+                            className={
+                              vaultState === "locked"
+                                ? styles.vaultPillLocked
+                                : vaultState === "unlocked"
+                                  ? styles.vaultPillUnlocked
+                                  : styles.vaultPillNeutral
+                            }
+                          >
+                            {vaultState === "locked"
+                              ? `Locked · ${vaultMountCount} saved`
+                              : vaultState === "unlocked"
+                                ? `Unlocked · ${vaultMountCount} saved`
+                                : "Not configured"}
+                          </span>
+                        </div>
+
+                        <p className={styles.infoText}>
+                          {vaultState === "none"
+                            ? "No encrypted S3 or WebDAV credentials are saved in this browser. Choosing Encrypted Vault when mounting a remote directory creates one shared browser vault."
+                            : vaultState === "locked"
+                              ? "Saved S3 and WebDAV credentials are encrypted in IndexedDB (Argon2id + AES-256-GCM). Unlock once to access all saved remote mounts for this session."
+                              : "Your vault is unlocked in memory for this browser session. Lock it to clear decrypted credentials from RAM immediately."}
+                        </p>
+
+                        {vaultState !== "none" && (
+                          <>
+                            <div className={styles.vaultActionsRow}>
+                              {vaultState === "locked" && onUnlockVault && (
+                                <button
+                                  type="button"
+                                  className={modalClasses.primaryButton}
+                                  onClick={onUnlockVault}
+                                >
+                                  <LockOpen size={12} />
+                                  <span>Unlock Vault</span>
+                                </button>
+                              )}
+
+                              {vaultState === "unlocked" && onLockVault && (
+                                <button
+                                  type="button"
+                                  className={modalClasses.secondaryButton}
+                                  onClick={onLockVault}
+                                >
+                                  <Lock size={12} />
+                                  <span>Lock Now</span>
+                                </button>
+                              )}
+
+                              {onResetVault &&
+                                (confirmVaultReset ? (
+                                  <div className={styles.resetConfirmGroup}>
+                                    <span className={styles.resetPrompt}>
+                                      Clear saved credentials?
+                                    </span>
+                                    <button
+                                      type="button"
+                                      className={modalClasses.dangerButton}
+                                      disabled={resettingVault}
+                                      onClick={() =>
+                                        void handleConfirmVaultReset()
+                                      }
+                                    >
+                                      {resettingVault
+                                        ? "Resetting…"
+                                        : "Confirm Reset"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={modalClasses.secondaryButton}
+                                      disabled={resettingVault}
+                                      onClick={() =>
+                                        setConfirmVaultReset(false)
+                                      }
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className={modalClasses.secondaryButton}
+                                    onClick={() => setConfirmVaultReset(true)}
+                                  >
+                                    <Trash2 size={12} />
+                                    <span>Reset Vault</span>
+                                  </button>
+                                ))}
+                            </div>
+
+                            <p className={styles.vaultFootnote}>
+                              Forgot your passphrase? Reset Vault clears saved
+                              encrypted credentials from IndexedDB while leaving
+                              mounted directories in the sidebar so you can
+                              unmount them or re-add credentials.
+                            </p>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className={styles.group}>
+                      <div className={styles.fieldLabel}>
+                        Browser Storage &amp; Exports
+                      </div>
+                      <div className={styles.infoCard}>
+                        <p className={styles.infoText}>
+                          In the client-side Web runtime, settings are persisted
+                          locally in your browser&apos;s{" "}
+                          <code>localStorage</code> under{" "}
+                          <code>rawmd.editor.settings.v1</code>.
+                        </p>
+                        <p className={styles.infoText}>
+                          File and ZIP exports download directly through your
+                          browser. Use the <strong>Settings JSON</strong>{" "}
+                          section to inspect, copy, or edit the full settings
+                          payload.
+                        </p>
+                      </div>
+                    </div>
+                  </>
                 )}
               </Tabs.Panel>
 

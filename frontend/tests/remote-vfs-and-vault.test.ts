@@ -498,6 +498,83 @@ describe("CredentialVault (Argon2id + AES-256-GCM + AAD & Desktop OS Keychain br
     }
   });
 
+  it("lists encrypted mount IDs while locked, rejects wrong passphrase on setSecret without cache pollution, and resets cleanly", async () => {
+    const dbName = `rawmd-vault-ux-test-${Date.now()}`;
+    const vault = new CredentialVault({ runtime: "web", dbName });
+
+    try {
+      await vault.setSecret(
+        "mount-a",
+        { accessKeyId: "AKIA_A", secretAccessKey: "SEC_A" },
+        { persistence: "encrypted", passphrase: "master-passphrase-1" }
+      );
+      await vault.setSecret(
+        "mount-b",
+        { accessKeyId: "AKIA_B", secretAccessKey: "SEC_B" },
+        { persistence: "encrypted" }
+      );
+
+      // Lock vault and verify getEncryptedMountIds still reports stored IDs.
+      vault.lock();
+      expect(vault.isUnlocked()).toBe(false);
+      const lockedIds = await vault.getEncryptedMountIds();
+      expect(Array.from(lockedIds).sort()).toEqual(["mount-a", "mount-b"]);
+
+      // Adding mount-c while locked with wrong passphrase must fail cleanly without polluting memoryCache.
+      await expect(
+        vault.setSecret(
+          "mount-c",
+          { accessKeyId: "AKIA_C", secretAccessKey: "SEC_C" },
+          { persistence: "encrypted", passphrase: "wrong-master-passphrase" }
+        )
+      ).rejects.toThrow(/Incorrect passphrase/i);
+      expect(vault.isUnlocked()).toBe(false);
+      expect(await vault.getSecret("mount-c")).toBeNull();
+      expect(Array.from(await vault.getEncryptedMountIds()).sort()).toEqual([
+        "mount-a",
+        "mount-b",
+      ]);
+
+      // Adding mount-c with the correct existing passphrase unlocks the vault and stores mount-c.
+      await vault.setSecret(
+        "mount-c",
+        { accessKeyId: "AKIA_C", secretAccessKey: "SEC_C" },
+        { persistence: "encrypted", passphrase: "master-passphrase-1" }
+      );
+      expect(vault.isUnlocked()).toBe(true);
+      expect(await vault.getSecret<S3Credentials>("mount-a")).toEqual({
+        accessKeyId: "AKIA_A",
+        secretAccessKey: "SEC_A",
+      });
+      expect(await vault.getSecret<S3Credentials>("mount-c")).toEqual({
+        accessKeyId: "AKIA_C",
+        secretAccessKey: "SEC_C",
+      });
+
+      // Reset vault clears memory, secrets, and KDF metadata so a brand-new passphrase can be used.
+      await vault.resetVault();
+      expect(vault.isUnlocked()).toBe(false);
+      expect(await vault.hasEncryptedSecrets()).toBe(false);
+      expect((await vault.getEncryptedMountIds()).size).toBe(0);
+      expect(await vault.getSecret("mount-a")).toBeNull();
+
+      await vault.setSecret(
+        "mount-fresh",
+        { accessKeyId: "AKIA_NEW", secretAccessKey: "SEC_NEW" },
+        { persistence: "encrypted", passphrase: "brand-new-passphrase" }
+      );
+      vault.lock();
+      expect(await vault.unlockWithPassphrase("brand-new-passphrase")).toBe(1);
+      expect(await vault.getSecret<S3Credentials>("mount-fresh")).toEqual({
+        accessKeyId: "AKIA_NEW",
+        secretAccessKey: "SEC_NEW",
+      });
+    } finally {
+      await vault.close();
+      indexedDB.deleteDatabase(dbName);
+    }
+  });
+
   it("delegates Desktop secrets to the Go OS keychain bridge", async () => {
     const store = new Map<string, string>();
     const bridge: DesktopVaultBridge = {
