@@ -3,6 +3,7 @@ import {
   DEFAULT_EDITOR_SETTINGS,
   type EditorSettings,
 } from "@/editor/types";
+import { normalizeEditorSettings } from "@/core/config/settings-schema";
 import { getRuntimeKind, type RuntimeKind } from "@/platform/runtime";
 import {
   createDefaultDesktopMount,
@@ -46,7 +47,7 @@ export function loadWebSettingsSync(): EditorSettings {
     if (!raw) {
       return DEFAULT_EDITOR_SETTINGS;
     }
-    return { ...DEFAULT_EDITOR_SETTINGS, ...JSON.parse(raw) };
+    return normalizeEditorSettings(JSON.parse(raw));
   } catch {
     return DEFAULT_EDITOR_SETTINGS;
   }
@@ -72,7 +73,7 @@ export async function loadSettingsAsync(
       if (!raw.trim()) {
         return DEFAULT_EDITOR_SETTINGS;
       }
-      return { ...DEFAULT_EDITOR_SETTINGS, ...JSON.parse(raw) };
+      return normalizeEditorSettings(JSON.parse(raw));
     } catch {
       return DEFAULT_EDITOR_SETTINGS;
     }
@@ -103,6 +104,7 @@ export async function loadMountsAsync(
   mounts: MountConfig[];
   defaultStorageDir: string | null;
   defaultExportDir: string | null;
+  desktopPaths: DesktopPaths | null;
 }> {
   if (runtime === "desktop") {
     const paths = await bridge.getPaths();
@@ -118,6 +120,7 @@ export async function loadMountsAsync(
             mounts: allowed,
             defaultStorageDir: paths.storageDir,
             defaultExportDir: paths.exportsDir,
+            desktopPaths: paths,
           };
         }
       }
@@ -131,6 +134,7 @@ export async function loadMountsAsync(
       mounts: [defaultMount],
       defaultStorageDir: paths.storageDir,
       defaultExportDir: paths.exportsDir,
+      desktopPaths: paths,
     };
   }
 
@@ -139,6 +143,7 @@ export async function loadMountsAsync(
     mounts: webMounts.length > 0 ? webMounts : [createDefaultWebMount()],
     defaultStorageDir: null,
     defaultExportDir: null,
+    desktopPaths: null,
   };
 }
 

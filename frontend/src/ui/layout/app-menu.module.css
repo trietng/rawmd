@@ -1,0 +1,159 @@
+.trigger {
+  display: inline-flex;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  margin-right: 6px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+.trigger:hover {
+  background-color: var(--bg-hover);
+}
+
+.trigger:active {
+  transform: scale(0.98);
+}
+
+.trigger[data-popup-open] {
+  background-color: var(--bg-active);
+}
+
+.brandMark {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.brandName {
+  color: var(--text-primary);
+}
+
+.triggerChevron {
+  color: var(--text-muted);
+}
+
+.positioner {
+  z-index: 55;
+}
+
+.popup {
+  min-width: 224px;
+  padding: 5px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 130ms var(--ease-out),
+    transform 130ms var(--ease-out);
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.97);
+}
+
+.groupLabel {
+  padding: 4px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.separator {
+  height: 1px;
+  margin: 4px 2px;
+  background-color: var(--border-subtle);
+}
+
+.item,
+.checkItem,
+.indentedItem {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+}
+
+.checkItem {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.indentedItem {
+  padding-left: 28px;
+}
+
+.item[data-highlighted],
+.checkItem[data-highlighted],
+.indentedItem[data-highlighted],
+.item[data-popup-open] {
+  background-color: var(--bg-hover);
+}
+
+.item[data-disabled],
+.checkItem[data-disabled] {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.itemWithIcon {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.itemIcon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.itemGrow {
+  flex: 1;
+}
+
+.indicatorSlot {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.submenuArrow {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.shortcut {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}

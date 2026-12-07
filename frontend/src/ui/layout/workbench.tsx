@@ -1,5 +1,4 @@
 import { Menu } from "@base-ui/react/menu";
-import { Tabs } from "@base-ui/react/tabs";
 import { Toggle } from "@base-ui/react/toggle";
 import { Tooltip } from "@base-ui/react/tooltip";
 import {
@@ -9,16 +8,14 @@ import {
   FileText,
   FolderSearch,
   FolderTree,
-  FoldVertical,
   ListTree,
   Maximize2,
   Minimize2,
-  PanelLeft,
   Plus,
   Save,
   Search,
+  Settings,
   Terminal,
-  UnfoldVertical,
   X,
 } from "lucide-react";
 import {
@@ -36,6 +33,7 @@ import {
   loadWebSettingsSync,
   saveMountsAsync,
   saveSettingsAsync,
+  type DesktopPaths,
 } from "@/core/config/desktop-config";
 import {
   DIALECT_LIST,
@@ -87,6 +85,7 @@ import { AppTooltip } from "@/ui/common/app-tooltip";
 import { FileExplorer } from "@/ui/explorer/file-explorer";
 import type { ConflictState } from "@/ui/modals/conflict-modal";
 import type { MountSubmission } from "@/ui/modals/mount-modal";
+import type { SettingsSectionId } from "@/ui/modals/settings-modal";
 import type {
   PaletteCommand,
   PaletteMode,
@@ -101,8 +100,8 @@ import {
   getStarterFiles,
   type EditorTab,
 } from "@/ui/workspace/starter-tabs";
+import { AppMenu } from "./app-menu";
 import { StatusBar } from "./status-bar";
-import { TypographyPopover } from "./typography-popover";
 import styles from "./workbench.module.css";
 
 const MountModal = lazy(() =>
@@ -124,6 +123,16 @@ const ConflictModal = lazy(() =>
 const VaultUnlockModal = lazy(() =>
   import("@/ui/modals/vault-unlock-modal").then((m) => ({
     default: m.VaultUnlockModal,
+  }))
+);
+const SettingsModal = lazy(() =>
+  import("@/ui/modals/settings-modal").then((m) => ({
+    default: m.SettingsModal,
+  }))
+);
+const AboutModal = lazy(() =>
+  import("@/ui/modals/about-modal").then((m) => ({
+    default: m.AboutModal,
   }))
 );
 const CommandPalette = lazy(() =>
@@ -201,7 +210,7 @@ export function Workbench() {
     isDesktopRuntime() ? [] : loadPersistedMounts("web")
   );
   const [defaultStorageDir, setDefaultStorageDir] = useState<string | null>(null);
-  const [defaultExportDir, setDefaultExportDir] = useState<string | null>(null);
+  const [desktopPaths, setDesktopPaths] = useState<DesktopPaths | null>(null);
   const [tabs, setTabs] = useState<EditorTab[]>(() => createScratchStarterTabs());
   const [activeTabId, setActiveTabId] = useState<string>(() => tabs[0]?.id ?? "");
   const [settings, setSettings] = useState<EditorSettings>(() => loadWebSettingsSync());
@@ -226,6 +235,10 @@ export function Workbench() {
   const [showSaveAsModal, setShowSaveAsModal] = useState(false);
   const [showConverterModal, setShowConverterModal] = useState(false);
   const [showVaultUnlock, setShowVaultUnlock] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [settingsSection, setSettingsSection] =
+    useState<SettingsSectionId>("appearance");
+  const [showAboutModal, setShowAboutModal] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteMode, setPaletteMode] = useState<PaletteMode>("commands");
   const [showWorkspaceSearch, setShowWorkspaceSearch] = useState(false);
@@ -236,6 +249,8 @@ export function Workbench() {
   const converterModalLoaded = useHasOpened(showConverterModal);
   const conflictModalLoaded = useHasOpened(conflictState !== null);
   const vaultUnlockLoaded = useHasOpened(showVaultUnlock);
+  const settingsModalLoaded = useHasOpened(showSettingsModal);
+  const aboutModalLoaded = useHasOpened(showAboutModal);
   const paletteLoaded = useHasOpened(paletteOpen);
   const workspaceSearchLoaded = useHasOpened(showWorkspaceSearch);
   const [diagnostics, setDiagnostics] = useState<DiagnosticCounts>({
@@ -324,7 +339,7 @@ export function Workbench() {
         setSettings(loadedSettings);
         setMounts(mountRes.mounts);
         setDefaultStorageDir(mountRes.defaultStorageDir);
-        setDefaultExportDir(mountRes.defaultExportDir);
+        setDesktopPaths(mountRes.desktopPaths);
       } catch {
         settingsHydratedRef.current = true;
       }
@@ -631,39 +646,62 @@ export function Workbench() {
     setPaletteOpen(true);
   }, []);
 
+  const openSettingsModal = useCallback(
+    (section: SettingsSectionId = "appearance") => {
+      setSettingsSection(section);
+      setShowSettingsModal(true);
+    },
+    []
+  );
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const modPressed = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
 
-      if (modPressed && !e.shiftKey && key === "s") {
+      if (modPressed && !e.shiftKey && !e.altKey && key === "s") {
         e.preventDefault();
         void handleSaveActiveTab();
         return;
       }
-      if (modPressed && e.shiftKey && key === "p") {
+      if (modPressed && e.shiftKey && !e.altKey && key === "p") {
         e.preventDefault();
         openPalette("commands");
         return;
       }
-      if (modPressed && !e.shiftKey && key === "p") {
+      if (modPressed && !e.shiftKey && !e.altKey && key === "p") {
         e.preventDefault();
         openPalette("files");
         return;
       }
-      if (modPressed && e.shiftKey && key === "o") {
+      if (modPressed && e.shiftKey && !e.altKey && key === "o") {
         e.preventDefault();
         openPalette("outline");
         return;
       }
-      if (modPressed && e.shiftKey && key === "f") {
+      if (modPressed && e.shiftKey && !e.altKey && key === "f") {
         e.preventDefault();
         setShowWorkspaceSearch(true);
         return;
       }
-      if (e.key === "F11") {
+      if (
+        modPressed &&
+        !e.shiftKey &&
+        !e.altKey &&
+        (e.key === "\\" || e.code === "Backslash")
+      ) {
         e.preventDefault();
         setSettings((prev) => ({ ...prev, zenMode: !prev.zenMode }));
+        return;
+      }
+      if (
+        modPressed &&
+        !e.shiftKey &&
+        !e.altKey &&
+        (e.key === "," || e.code === "Comma")
+      ) {
+        e.preventDefault();
+        setShowSettingsModal((prev) => !prev);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -672,6 +710,10 @@ export function Workbench() {
 
   const updateSettings = useCallback((patch: Partial<EditorSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const replaceSettings = useCallback((next: EditorSettings) => {
+    setSettings(next);
   }, []);
 
   const handleContentChange = useCallback((tabId: string, nextContent: string) => {
@@ -1244,8 +1286,27 @@ export function Workbench() {
         id: "view-zen",
         label: "Toggle Zen Mode",
         category: "View",
-        shortcut: "F11",
+        shortcut: `${mod}+\\`,
         run: () => setSettings((prev) => ({ ...prev, zenMode: !prev.zenMode })),
+      },
+      {
+        id: "settings-open",
+        label: "Open Settings...",
+        category: "Settings",
+        shortcut: `${mod}+,`,
+        run: () => openSettingsModal("appearance"),
+      },
+      {
+        id: "settings-json",
+        label: "Edit settings.json...",
+        category: "Settings",
+        run: () => openSettingsModal("json"),
+      },
+      {
+        id: "help-about",
+        label: "About rawmd",
+        category: "Help",
+        run: () => setShowAboutModal(true),
       },
       {
         id: "view-typewriter",
@@ -1313,6 +1374,8 @@ export function Workbench() {
       handleSelectDialect,
       handleCreateTab,
       updateSettings,
+      openSettingsModal,
+      notify,
     ]
   );
 
@@ -1369,27 +1432,68 @@ export function Workbench() {
     }
   };
 
+  const handleActivitySidebarClick = useCallback(
+    (tab: "directories" | "outline") => {
+      if (showSidebar && sidebarTab === tab) {
+        setShowSidebar(false);
+        return;
+      }
+      setShowSidebar(true);
+      setSidebarTab(tab);
+    },
+    [showSidebar, sidebarTab]
+  );
+
+  const handleFocusSidebarTab = useCallback(
+    (tab: "directories" | "outline") => {
+      setShowSidebar(true);
+      setSidebarTab(tab);
+    },
+    []
+  );
+
   return (
     <Tooltip.Provider delay={300}>
       <div className={styles.workbench}>
         {!settings.zenMode ? (
           <header className={styles.header}>
             <div className={styles.tabStrip}>
-              <AppTooltip content="Toggle Directories Sidebar">
-                <Toggle
-                  pressed={showSidebar}
-                  onPressedChange={setShowSidebar}
-                  className={styles.iconButton}
-                  aria-label="Toggle Directories Sidebar"
-                >
-                  <PanelLeft className={styles.actionIcon} />
-                </Toggle>
-              </AppTooltip>
-
-              <div className={styles.brand}>
-                <span className={styles.brandMark}>&lt;/&gt;</span>
-                <span>rawmd</span>
-              </div>
+              <AppMenu
+                hasActiveTab={activeTab !== null}
+                activeDialect={activeDialect}
+                showSidebar={showSidebar}
+                showPreview={showPreview}
+                settings={settings}
+                onCreateTab={handleCreateTab}
+                onSave={() => void handleSaveActiveTab()}
+                onSaveAs={() => {
+                  if (!activeTab) return;
+                  if (mounts.length === 0) {
+                    notify("Mount a directory first to save this file.");
+                    setShowMountModal(true);
+                    return;
+                  }
+                  setShowSaveAsModal(true);
+                }}
+                onMountDirectory={() => setShowMountModal(true)}
+                onQuickOpen={() => openPalette("files")}
+                onCloseActiveTab={() => {
+                  if (activeTab) handleCloseTab(activeTab.id);
+                }}
+                onFindReplace={() => editorRef.current?.openFindReplace()}
+                onSearchWorkspace={() => setShowWorkspaceSearch(true)}
+                onFoldAll={() => editorRef.current?.foldAllSections()}
+                onUnfoldAll={() => editorRef.current?.unfoldAllSections()}
+                onSetShowSidebar={setShowSidebar}
+                onFocusSidebarTab={handleFocusSidebarTab}
+                onSetShowPreview={setShowPreview}
+                onUpdateSettings={updateSettings}
+                onSelectDialect={handleSelectDialect}
+                onOpenConverter={() => setShowConverterModal(true)}
+                onOpenCommandPalette={() => openPalette("commands")}
+                onOpenSettings={openSettingsModal}
+                onOpenAbout={() => setShowAboutModal(true)}
+              />
 
               {tabs.map((tab) => {
                 const isActive = tab.id === activeTab?.id;
@@ -1522,43 +1626,7 @@ export function Workbench() {
               </ToolbarAction>
 
               <ToolbarAction
-                label={`Search Across Directories (${mod}+Shift+F)`}
-                onClick={() => setShowWorkspaceSearch(true)}
-              >
-                <FolderSearch className={styles.actionIcon} />
-              </ToolbarAction>
-
-              <ToolbarAction
-                label={`Command Palette (${mod}+Shift+P)`}
-                onClick={() => openPalette("commands")}
-              >
-                <Terminal className={styles.actionIcon} />
-              </ToolbarAction>
-
-              <ToolbarAction
-                label="Fold all sections"
-                onClick={() => editorRef.current?.foldAllSections()}
-                disabled={!activeTab}
-              >
-                <FoldVertical className={styles.actionIcon} />
-              </ToolbarAction>
-
-              <ToolbarAction
-                label="Unfold all sections"
-                onClick={() => editorRef.current?.unfoldAllSections()}
-                disabled={!activeTab}
-              >
-                <UnfoldVertical className={styles.actionIcon} />
-              </ToolbarAction>
-
-              <TypographyPopover
-                settings={settings}
-                defaultExportDir={defaultExportDir}
-                onChange={updateSettings}
-              />
-
-              <ToolbarAction
-                label="Enter Zen Mode (F11)"
+                label={`Enter Zen Mode (${mod}+\\)`}
                 onClick={() => updateSettings({ zenMode: true })}
               >
                 <Maximize2 className={styles.actionIcon} />
@@ -1566,7 +1634,7 @@ export function Workbench() {
             </div>
           </header>
         ) : (
-          <AppTooltip content="Exit Zen Mode (F11)" side="bottom" align="end">
+          <AppTooltip content={`Exit Zen Mode (${mod}+\\)`} side="bottom" align="end">
             <button
               type="button"
               onClick={() => updateSettings({ zenMode: false })}
@@ -1579,6 +1647,92 @@ export function Workbench() {
         )}
 
         <div className={styles.workspaceBody}>
+          {!settings.zenMode && (
+            <nav className={styles.activityRail} aria-label="Workspace navigation">
+              <div className={styles.railGroup}>
+                <AppTooltip content="Directories" side="right">
+                  <button
+                    type="button"
+                    className={`${styles.railButton} ${
+                      isSidebarVisible && sidebarTab === "directories"
+                        ? styles.railButtonActive
+                        : ""
+                    }`}
+                    onClick={() => handleActivitySidebarClick("directories")}
+                    aria-label="Directories"
+                    aria-pressed={isSidebarVisible && sidebarTab === "directories"}
+                  >
+                    <FolderTree className={styles.railIcon} />
+                  </button>
+                </AppTooltip>
+
+                <AppTooltip content="Document Outline" side="right">
+                  <button
+                    type="button"
+                    className={`${styles.railButton} ${
+                      isSidebarVisible && sidebarTab === "outline"
+                        ? styles.railButtonActive
+                        : ""
+                    }`}
+                    onClick={() => handleActivitySidebarClick("outline")}
+                    aria-label="Document Outline"
+                    aria-pressed={isSidebarVisible && sidebarTab === "outline"}
+                  >
+                    <ListTree className={styles.railIcon} />
+                  </button>
+                </AppTooltip>
+
+                <AppTooltip
+                  content={`Search Across Directories (${mod}+Shift+F)`}
+                  side="right"
+                >
+                  <button
+                    type="button"
+                    className={`${styles.railButton} ${
+                      showWorkspaceSearch ? styles.railButtonActive : ""
+                    }`}
+                    onClick={() => setShowWorkspaceSearch(true)}
+                    aria-label="Search Across Directories"
+                  >
+                    <FolderSearch className={styles.railIcon} />
+                  </button>
+                </AppTooltip>
+
+                <AppTooltip
+                  content={`Command Palette (${mod}+Shift+P)`}
+                  side="right"
+                >
+                  <button
+                    type="button"
+                    className={`${styles.railButton} ${
+                      paletteOpen ? styles.railButtonActive : ""
+                    }`}
+                    onClick={() => openPalette("commands")}
+                    aria-label="Command Palette"
+                  >
+                    <Terminal className={styles.railIcon} />
+                  </button>
+                </AppTooltip>
+              </div>
+
+              <div className={styles.railBottom}>
+                <AppTooltip content={`Settings (${mod}+,)`} side="right">
+                  <button
+                    type="button"
+                    className={`${styles.railButton} ${
+                      showSettingsModal ? styles.railButtonActive : ""
+                    }`}
+                    onClick={() => openSettingsModal("appearance")}
+                    aria-label="Settings"
+                    aria-pressed={showSettingsModal}
+                  >
+                    <Settings className={styles.railIcon} />
+                  </button>
+                </AppTooltip>
+              </div>
+            </nav>
+          )}
+
           <div
             className={`${styles.sidebarShell} ${
               !isSidebarVisible ? styles.sidebarShellCollapsed : ""
@@ -1587,24 +1741,11 @@ export function Workbench() {
             inert={!isSidebarVisible ? true : undefined}
             aria-hidden={!isSidebarVisible}
           >
-            <Tabs.Root
-              value={sidebarTab}
-              onValueChange={(v) => setSidebarTab(v as "directories" | "outline")}
-              className={styles.sidebarTabs}
-            >
-              <Tabs.List className={styles.sidebarTabList}>
-                <Tabs.Tab value="directories" className={styles.sidebarTab}>
-                  <FolderTree size={13} />
-                  <span>Directories</span>
-                </Tabs.Tab>
-                <Tabs.Tab value="outline" className={styles.sidebarTab}>
-                  <ListTree size={13} />
-                  <span>Outline</span>
-                </Tabs.Tab>
-                <Tabs.Indicator className={styles.sidebarTabIndicator} />
-              </Tabs.List>
-
-              <Tabs.Panel value="directories" className={styles.sidebarTabPanel}>
+            <div className={styles.sidebarInner}>
+              <div
+                className={styles.sidebarPanel}
+                hidden={sidebarTab !== "directories"}
+              >
                 <FileExplorer
                   mounts={mounts}
                   providers={providers}
@@ -1621,15 +1762,21 @@ export function Workbench() {
                   onDeleteEntry={handleDeleteEntry}
                   onNotify={notify}
                 />
-              </Tabs.Panel>
+              </div>
 
-              <Tabs.Panel value="outline" className={styles.sidebarTabPanel}>
+              <div
+                className={styles.sidebarPanel}
+                hidden={sidebarTab !== "outline"}
+              >
+                <div className={styles.sidebarPanelHeader}>
+                  <span className={styles.sidebarPanelTitle}>Outline</span>
+                </div>
                 <OutlinePanel
                   symbols={documentOutline}
                   onSelectLine={(line) => handleJumpToLine(line)}
                 />
-              </Tabs.Panel>
-            </Tabs.Root>
+              </div>
+            </div>
           </div>
 
           {isSidebarVisible && (
@@ -1809,6 +1956,26 @@ export function Workbench() {
                 setRefreshSignal((n) => n + 1);
                 notify(`Unlocked ${count} encrypted remote credential(s)`);
               }}
+            />
+          )}
+
+          {settingsModalLoaded && (
+            <SettingsModal
+              open={showSettingsModal}
+              initialSection={settingsSection}
+              onOpenChange={setShowSettingsModal}
+              settings={settings}
+              desktopPaths={desktopPaths}
+              onChange={updateSettings}
+              onReplaceSettings={replaceSettings}
+              onNotify={notify}
+            />
+          )}
+
+          {aboutModalLoaded && (
+            <AboutModal
+              open={showAboutModal}
+              onOpenChange={setShowAboutModal}
             />
           )}
 

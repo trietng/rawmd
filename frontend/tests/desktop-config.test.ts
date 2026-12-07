@@ -63,6 +63,7 @@ describe("Desktop ~/.rawmd/ configuration & default ~/.rawmd/storage/ mount", ()
 
     expect(res.defaultStorageDir).toBe("/home/writer/.rawmd/storage");
     expect(res.defaultExportDir).toBe("/home/writer/.rawmd/exports");
+    expect(res.desktopPaths?.settingsFile).toBe("/home/writer/.rawmd/settings.json");
     expect(res.mounts).toHaveLength(1);
     expect(res.mounts[0]).toMatchObject({
       id: "mount-desktop-default",
